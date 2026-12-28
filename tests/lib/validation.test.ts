@@ -63,6 +63,17 @@ describe("expenseCreateSchema", () => {
     expect(result.success).toBe(false);
   });
 
+  test("rejects a custom split with a negative share even if shares sum to amountCents", () => {
+    const result = expenseCreateSchema.safeParse({
+      description: "Groceries",
+      amountCents: 1000,
+      splitType: "custom",
+      participantEmails: ["alice@example.com", "bob@example.com"],
+      customShares: { "alice@example.com": 1500, "bob@example.com": -500 },
+    });
+    expect(result.success).toBe(false);
+  });
+
   test("rejects a zero amountCents", () => {
     const result = expenseCreateSchema.safeParse({
       description: "Free lunch",
