@@ -11,6 +11,7 @@ let getGroupsForEmail: typeof import("@/lib/groups").getGroupsForEmail;
 let getGroupById: typeof import("@/lib/groups").getGroupById;
 let addMemberByEmail: typeof import("@/lib/groups").addMemberByEmail;
 let isMember: typeof import("@/lib/groups").isMember;
+let GroupNotFoundError: typeof import("@/lib/groups").GroupNotFoundError;
 
 let db: Db;
 
@@ -19,9 +20,8 @@ beforeAll(async () => {
   process.env.MONGODB_URI = mongod.getUri();
   // Import after MONGODB_URI is set: lib/mongodb reads it when it is loaded.
   ({ getDb, clientPromise } = await import("@/lib/mongodb"));
-  ({ createGroup, getGroupsForEmail, getGroupById, addMemberByEmail, isMember } = await import(
-    "@/lib/groups"
-  ));
+  ({ createGroup, getGroupsForEmail, getGroupById, addMemberByEmail, isMember, GroupNotFoundError } =
+    await import("@/lib/groups"));
   db = await getDb();
 }, 120_000);
 
@@ -88,4 +88,20 @@ test("createGroup and addMemberByEmail normalize email case to lowercase", async
 
   const updated = await addMemberByEmail(db, group._id, "Friend@X.com");
   expect(updated.memberEmails).toContain("friend@x.com");
+});
+
+test("addMemberByEmail throws GroupNotFoundError for a well-formed but absent group id", async () => {
+  await expect(
+    addMemberByEmail(db, "000000000000000000000000", "friend@x.com"),
+  ).rejects.toThrow(GroupNotFoundError);
+});
+
+test("getGroupById returns null for a malformed id string", async () => {
+  await expect(getGroupById(db, "not-a-valid-id")).resolves.toBeNull();
+});
+
+test("addMemberByEmail throws GroupNotFoundError for a malformed id string", async () => {
+  await expect(addMemberByEmail(db, "not-a-valid-id", "friend@x.com")).rejects.toThrow(
+    GroupNotFoundError,
+  );
 });
