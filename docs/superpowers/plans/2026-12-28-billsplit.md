@@ -71,8 +71,9 @@ test("health check returns ok", async () => {
 
 **Interfaces:**
 - Produces: `getDb(): Promise<Db>` — returns the cached database handle. All later data-access modules import this.
+- Produces: `clientPromise: Promise<MongoClient>` — the same cached underlying client, exposed as a raw promise. `@auth/mongodb-adapter`'s `MongoDBAdapter()` requires a `Promise<MongoClient>`, not a `Db`, so Task 3 consumes this export, not `getDb()`.
 
-- [ ] **Step 1: Write the failing test** using `mongodb-memory-server`:
+- [ ] **Step 1: Write the failing tests** using `mongodb-memory-server`:
 
 ```ts
 test("getDb returns the same cached connection across calls", async () => {
@@ -80,13 +81,19 @@ test("getDb returns the same cached connection across calls", async () => {
   const db2 = await getDb();
   expect(db1).toBe(db2);
 });
+
+test("clientPromise resolves to the client backing getDb", async () => {
+  const client = await clientPromise;
+  const db = await getDb();
+  expect(db.client).toBe(client);
+});
 ```
 
 (Point `MONGODB_URI` at the in-memory server's URI in `beforeAll`.)
 
-- [ ] **Step 2: Run test to verify it fails**
-- [ ] **Step 3: Implement `getDb(): Promise<Db>` in `lib/mongodb.ts`** — reads `MONGODB_URI` from `process.env`, caches the `MongoClient`/`Db` on `globalThis` (standard Next.js dev-reload-safe pattern), throws a clear error if the env var is missing
-- [ ] **Step 4: Run test to verify it passes**
+- [ ] **Step 2: Run tests to verify they fail**
+- [ ] **Step 3: Implement `lib/mongodb.ts`** — create one `MongoClient`, cache it (and the resulting `Db`) on `globalThis` (standard Next.js dev-reload-safe pattern), reading `MONGODB_URI` from `process.env` and throwing a clear error if it's missing; export `clientPromise: Promise<MongoClient>` for the cached client and `getDb(): Promise<Db>` derived from the same cached client
+- [ ] **Step 4: Run tests to verify they pass**
 - [ ] **Step 5: Commit**
 
 ---
@@ -98,20 +105,21 @@ test("getDb returns the same cached connection across calls", async () => {
 - Test: `tests/lib/auth.test.ts`, `tests/middleware.test.ts`
 
 **Interfaces:**
-- Consumes: `getDb()` from Task 2 (passed into `MongoDBAdapter`)
+- Consumes: `clientPromise` from Task 2 (passed into `MongoDBAdapter`) — not `getDb()`, since the adapter requires a raw `Promise<MongoClient>`.
 - Produces: `auth()`, `signIn`, `signOut`, `handlers` exported from `lib/auth.ts` — used by API routes (to read the session) and by UI components (to trigger sign-in/out).
+- **Ruling (pre-flight):** session strategy is `"jwt"`, not `"database"`. Middleware (Step 8) must stay runnable on the Edge runtime per the plan's Global Constraints (only Mongo-touching API routes are pinned to Node); a database-session lookup in middleware would force the `mongodb` driver into Edge, which it doesn't support. JWT sessions carry the email claim middleware needs without a DB round-trip. The `MongoDBAdapter` is still configured — it persists the Google-linked user/account records on sign-in — but is not consulted for session reads.
 
-- [ ] **Step 1: Write the failing test** asserting the exported config: provider list contains one provider with `id === "google"`, and `session.strategy === "database"`
+- [ ] **Step 1: Write the failing test** asserting the exported config: provider list contains one provider with `id === "google"`, and `session.strategy === "jwt"`
 
 ```ts
-test("auth config uses Google provider and database sessions", () => {
+test("auth config uses Google provider and jwt sessions", () => {
   expect(authConfig.providers.some(p => p.id === "google")).toBe(true);
-  expect(authConfig.session?.strategy).toBe("database");
+  expect(authConfig.session?.strategy).toBe("jwt");
 });
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
-- [ ] **Step 3: Implement `lib/auth.ts`** exporting `{ handlers, auth, signIn, signOut }` from `NextAuth({...})`: `GoogleProvider` using `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `adapter: MongoDBAdapter(getDb())`, `session: { strategy: "database" }`, a `session` callback that copies `user.email` onto `session.user.email` (already default, but assert it stays)
+- [ ] **Step 3: Implement `lib/auth.ts`** exporting `{ handlers, auth, signIn, signOut }` from `NextAuth({...})`: `GoogleProvider` using `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `adapter: MongoDBAdapter(clientPromise)`, `session: { strategy: "jwt" }`, a `jwt` callback that copies `user.email`/`token.email` through, and a `session` callback that copies `token.email` onto `session.user.email`
 - [ ] **Step 4: Run test to verify it passes**
 - [ ] **Step 5: Wire route handler** — `app/api/auth/[...nextauth]/route.ts` re-exports `{ GET, POST } = handlers`
 - [ ] **Step 6: Write the failing middleware test**: unauthenticated request to `/dashboard` is redirected to `/signin`; request to `/api/health` passes through unmodified
@@ -139,6 +147,8 @@ test("redirects unauthenticated dashboard request to /signin", async () => {
 
 **Interfaces:**
 - Produces: `groupCreateSchema`, `memberAddSchema`, `expenseCreateSchema`, `settlementCreateSchema` (all `zod` schemas) — consumed by every API route task (10–11) for input parsing.
+- `groupCreateSchema` shape: `{ name: string (1-100 chars) }`
+- `memberAddSchema` shape: `{ email: string (valid email) }`
 - `expenseCreateSchema` shape: `{ description: string (1-200 chars), amountCents: int > 0, splitType: "equal" | "custom", participantEmails: string[] (≥1, valid emails), customShares?: Record<email, int> }`
 - `settlementCreateSchema` shape: `{ fromEmail: string, toEmail: string, amountCents: int > 0 }`
 
