@@ -128,6 +128,61 @@ test("custom split throws NotGroupMemberError if a customShares key isn't in gro
   ).rejects.toThrow(NotGroupMemberError);
 });
 
+test("addExpense normalizes paidByEmail and participantShares keys to lowercase for an equal split", async () => {
+  const group = await createGroup(db, { name: "Trip", ownerEmail: "alice@x.com" });
+  await db.collection("groups").updateOne(
+    { _id: group._id },
+    { $set: { memberEmails: ["alice@x.com", "bob@x.com"] } },
+  );
+  const refreshedGroup = { ...group, memberEmails: ["alice@x.com", "bob@x.com"] };
+
+  const expense = await addExpense(
+    db,
+    refreshedGroup,
+    {
+      description: "Dinner",
+      amountCents: 1000,
+      splitType: "equal",
+      participantEmails: ["Alice@X.com", "Bob@X.com"],
+    },
+    "Alice@X.com",
+  );
+
+  expect(expense.paidByEmail).toBe("alice@x.com");
+  expect(expense.participantShares).toEqual({ "alice@x.com": 500, "bob@x.com": 500 });
+
+  const stored = await db.collection("expenses").findOne({ _id: expense._id });
+  expect(stored).toMatchObject({
+    paidByEmail: "alice@x.com",
+    participantShares: { "alice@x.com": 500, "bob@x.com": 500 },
+  });
+});
+
+test("addExpense normalizes paidByEmail and customShares keys to lowercase for a custom split", async () => {
+  const group = await createGroup(db, { name: "Trip", ownerEmail: "alice@x.com" });
+  await db.collection("groups").updateOne(
+    { _id: group._id },
+    { $set: { memberEmails: ["alice@x.com", "bob@x.com"] } },
+  );
+  const refreshedGroup = { ...group, memberEmails: ["alice@x.com", "bob@x.com"] };
+
+  const expense = await addExpense(
+    db,
+    refreshedGroup,
+    {
+      description: "Groceries",
+      amountCents: 1000,
+      splitType: "custom",
+      participantEmails: ["Alice@X.com", "Bob@X.com"],
+      customShares: { "Alice@X.com": 700, "Bob@X.com": 300 },
+    },
+    "Alice@X.com",
+  );
+
+  expect(expense.paidByEmail).toBe("alice@x.com");
+  expect(expense.participantShares).toEqual({ "alice@x.com": 700, "bob@x.com": 300 });
+});
+
 test("listExpensesForGroup returns only that group's expenses, newest first", async () => {
   const groupA = await createGroup(db, { name: "A", ownerEmail: "alice@x.com" });
   await db.collection("groups").updateOne(

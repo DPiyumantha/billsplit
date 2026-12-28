@@ -1,7 +1,10 @@
 import { Db, ObjectId } from "mongodb";
 import type { z } from "zod";
-import { isMember, type GroupDoc } from "@/lib/groups";
+import { normalizeEmail, type GroupDoc } from "@/lib/groups";
+import { assertMember, NotGroupMemberError } from "@/lib/errors";
 import type { settlementCreateSchema } from "@/lib/validation";
+
+export { NotGroupMemberError };
 
 export type SettlementCreateInput = z.infer<typeof settlementCreateSchema>;
 
@@ -15,13 +18,6 @@ export type SettlementDoc = {
   createdAt: Date;
 };
 
-export class NotGroupMemberError extends Error {
-  constructor(message = "Not a group member") {
-    super(message);
-    this.name = "NotGroupMemberError";
-  }
-}
-
 export class SelfSettlementError extends Error {
   constructor(message = "Cannot settle up with yourself") {
     super(message);
@@ -33,12 +29,6 @@ function settlements(db: Db) {
   return db.collection<SettlementDoc>("settlements");
 }
 
-function assertMember(group: GroupDoc, email: string): void {
-  if (!isMember(group, email)) {
-    throw new NotGroupMemberError(`${email} is not a member of this group`);
-  }
-}
-
 export async function addSettlement(
   db: Db,
   group: GroupDoc,
@@ -48,15 +38,18 @@ export async function addSettlement(
   assertMember(group, input.fromEmail);
   assertMember(group, input.toEmail);
 
-  if (input.fromEmail.toLowerCase() === input.toEmail.toLowerCase()) {
+  const fromEmail = normalizeEmail(input.fromEmail);
+  const toEmail = normalizeEmail(input.toEmail);
+
+  if (fromEmail === toEmail) {
     throw new SelfSettlementError();
   }
 
   const settlement: SettlementDoc = {
     _id: new ObjectId(),
     groupId: group._id,
-    fromEmail: input.fromEmail,
-    toEmail: input.toEmail,
+    fromEmail,
+    toEmail,
     amountCents: input.amountCents,
     createdByEmail,
     createdAt: new Date(),

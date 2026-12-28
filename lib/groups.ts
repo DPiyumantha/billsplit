@@ -15,7 +15,7 @@ export class GroupNotFoundError extends Error {
   }
 }
 
-function normalizeEmail(email: string): string {
+export function normalizeEmail(email: string): string {
   return email.toLowerCase();
 }
 

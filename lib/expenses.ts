@@ -1,7 +1,10 @@
 import { Db, ObjectId } from "mongodb";
 import type { z } from "zod";
-import { isMember, type GroupDoc } from "@/lib/groups";
+import { normalizeEmail, type GroupDoc } from "@/lib/groups";
+import { assertMember, NotGroupMemberError } from "@/lib/errors";
 import type { expenseCreateSchema } from "@/lib/validation";
+
+export { NotGroupMemberError };
 
 export type ExpenseCreateInput = z.infer<typeof expenseCreateSchema>;
 
@@ -16,21 +19,8 @@ export type ExpenseDoc = {
   createdAt: Date;
 };
 
-export class NotGroupMemberError extends Error {
-  constructor(message = "Not a group member") {
-    super(message);
-    this.name = "NotGroupMemberError";
-  }
-}
-
 function expenses(db: Db) {
   return db.collection<ExpenseDoc>("expenses");
-}
-
-function assertMember(group: GroupDoc, email: string): void {
-  if (!isMember(group, email)) {
-    throw new NotGroupMemberError(`${email} is not a member of this group`);
-  }
 }
 
 function calculateEqualShares(amountCents: number, participantEmails: string[]): Record<string, number> {
@@ -39,9 +29,17 @@ function calculateEqualShares(amountCents: number, participantEmails: string[]):
   const remainder = amountCents % n;
   const shares: Record<string, number> = {};
   participantEmails.forEach((email, index) => {
-    shares[email] = base + (index < remainder ? 1 : 0);
+    shares[normalizeEmail(email)] = base + (index < remainder ? 1 : 0);
   });
   return shares;
+}
+
+function normalizeShareKeys(shares: Record<string, number>): Record<string, number> {
+  const normalized: Record<string, number> = {};
+  for (const [email, amount] of Object.entries(shares)) {
+    normalized[normalizeEmail(email)] = amount;
+  }
+  return normalized;
 }
 
 export async function addExpense(
@@ -50,7 +48,7 @@ export async function addExpense(
   input: ExpenseCreateInput,
   createdByEmail: string,
 ): Promise<ExpenseDoc> {
-  const paidByEmail = createdByEmail;
+  const paidByEmail = normalizeEmail(createdByEmail);
 
   assertMember(group, paidByEmail);
   for (const email of input.participantEmails) {
@@ -60,7 +58,7 @@ export async function addExpense(
   const participantShares =
     input.splitType === "equal"
       ? calculateEqualShares(input.amountCents, input.participantEmails)
-      : (input.customShares ?? {});
+      : normalizeShareKeys(input.customShares ?? {});
 
   if (input.splitType === "custom") {
     for (const email of Object.keys(participantShares)) {

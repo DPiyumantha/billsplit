@@ -131,6 +131,27 @@ test("valid settlement persists correctly", async () => {
   });
 });
 
+test("addSettlement normalizes fromEmail and toEmail to lowercase before storing", async () => {
+  const group = await createGroup(db, { name: "Trip", ownerEmail: "alice@x.com" });
+  await db
+    .collection("groups")
+    .updateOne({ _id: group._id }, { $set: { memberEmails: ["alice@x.com", "bob@x.com"] } });
+  const refreshedGroup = { ...group, memberEmails: ["alice@x.com", "bob@x.com"] };
+
+  const settlement = await addSettlement(
+    db,
+    refreshedGroup,
+    { fromEmail: "Bob@X.com", toEmail: "Alice@X.com", amountCents: 1500 },
+    "alice@x.com",
+  );
+
+  expect(settlement.fromEmail).toBe("bob@x.com");
+  expect(settlement.toEmail).toBe("alice@x.com");
+
+  const stored = await db.collection("settlements").findOne({ _id: settlement._id });
+  expect(stored).toMatchObject({ fromEmail: "bob@x.com", toEmail: "alice@x.com" });
+});
+
 test("listSettlementsForGroup returns only that group's settlements, newest first", async () => {
   const groupA = await createGroup(db, { name: "A", ownerEmail: "alice@x.com" });
   await db
