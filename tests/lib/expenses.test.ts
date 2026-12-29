@@ -10,6 +10,7 @@ let createGroup: typeof import("@/lib/groups").createGroup;
 let addExpense: typeof import("@/lib/expenses").addExpense;
 let listExpensesForGroup: typeof import("@/lib/expenses").listExpensesForGroup;
 let NotGroupMemberError: typeof import("@/lib/expenses").NotGroupMemberError;
+let InvalidSplitError: typeof import("@/lib/expenses").InvalidSplitError;
 
 let db: Db;
 
@@ -19,7 +20,9 @@ beforeAll(async () => {
   // Import after MONGODB_URI is set: lib/mongodb reads it when it is loaded.
   ({ getDb, clientPromise } = await import("@/lib/mongodb"));
   ({ createGroup } = await import("@/lib/groups"));
-  ({ addExpense, listExpensesForGroup, NotGroupMemberError } = await import("@/lib/expenses"));
+  ({ addExpense, listExpensesForGroup, NotGroupMemberError, InvalidSplitError } = await import(
+    "@/lib/expenses"
+  ));
   db = await getDb();
 }, 120_000);
 
@@ -181,6 +184,83 @@ test("addExpense normalizes paidByEmail and customShares keys to lowercase for a
 
   expect(expense.paidByEmail).toBe("alice@x.com");
   expect(expense.participantShares).toEqual({ "alice@x.com": 700, "bob@x.com": 300 });
+});
+
+test("equal split with a duplicate participant email dedupes before dividing, so the full amount is still accounted for", async () => {
+  const group = await createGroup(db, { name: "Trip", ownerEmail: "alice@x.com" });
+  await db.collection("groups").updateOne(
+    { _id: group._id },
+    { $set: { memberEmails: ["alice@x.com", "bob@x.com"] } },
+  );
+  const refreshedGroup = { ...group, memberEmails: ["alice@x.com", "bob@x.com"] };
+
+  const expense = await addExpense(
+    db,
+    refreshedGroup,
+    {
+      description: "Dinner",
+      amountCents: 1000,
+      splitType: "equal",
+      participantEmails: ["bob@x.com", "bob@x.com"],
+    },
+    "alice@x.com",
+  );
+
+  expect(expense.participantShares).toEqual({ "bob@x.com": 1000 });
+  const sum = Object.values(expense.participantShares).reduce((a, b) => a + b, 0);
+  expect(sum).toBe(1000);
+});
+
+test("custom split with keys differing only in case adds the colliding shares instead of overwriting", async () => {
+  const group = await createGroup(db, { name: "Trip", ownerEmail: "alice@x.com" });
+  await db.collection("groups").updateOne(
+    { _id: group._id },
+    { $set: { memberEmails: ["alice@x.com", "bob@x.com"] } },
+  );
+  const refreshedGroup = { ...group, memberEmails: ["alice@x.com", "bob@x.com"] };
+
+  const expense = await addExpense(
+    db,
+    refreshedGroup,
+    {
+      description: "Groceries",
+      amountCents: 1000,
+      splitType: "custom",
+      participantEmails: ["alice@x.com", "bob@x.com"],
+      customShares: { "bob@x.com": 500, "Bob@X.com": 500 },
+    },
+    "alice@x.com",
+  );
+
+  expect(expense.participantShares).toEqual({ "bob@x.com": 1000 });
+  const sum = Object.values(expense.participantShares).reduce((a, b) => a + b, 0);
+  expect(sum).toBe(1000);
+});
+
+test("addExpense throws InvalidSplitError if participantShares would not sum to amountCents", async () => {
+  const group = await createGroup(db, { name: "Trip", ownerEmail: "alice@x.com" });
+  await db.collection("groups").updateOne(
+    { _id: group._id },
+    { $set: { memberEmails: ["alice@x.com", "bob@x.com"] } },
+  );
+  const refreshedGroup = { ...group, memberEmails: ["alice@x.com", "bob@x.com"] };
+
+  // Bypasses the Zod schema's own sum check by constructing the input
+  // directly, to exercise addExpense's own defensive runtime assertion.
+  await expect(
+    addExpense(
+      db,
+      refreshedGroup,
+      {
+        description: "Groceries",
+        amountCents: 1000,
+        splitType: "custom",
+        participantEmails: ["alice@x.com", "bob@x.com"],
+        customShares: { "alice@x.com": 400, "bob@x.com": 400 },
+      },
+      "alice@x.com",
+    ),
+  ).rejects.toThrow(InvalidSplitError);
 });
 
 test("listExpensesForGroup returns only that group's expenses, newest first", async () => {

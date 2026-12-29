@@ -6,6 +6,13 @@ import type { expenseCreateSchema } from "@/lib/validation";
 
 export { NotGroupMemberError };
 
+export class InvalidSplitError extends Error {
+  constructor(message = "participantShares do not sum to amountCents") {
+    super(message);
+    this.name = "InvalidSplitError";
+  }
+}
+
 export type ExpenseCreateInput = z.infer<typeof expenseCreateSchema>;
 
 export type ExpenseDoc = {
@@ -24,20 +31,28 @@ function expenses(db: Db) {
 }
 
 function calculateEqualShares(amountCents: number, participantEmails: string[]): Record<string, number> {
-  const n = participantEmails.length;
+  // Dedupe by normalized email first so a duplicate input entry (e.g. the
+  // same person listed twice with different casing) doesn't change the
+  // per-person amount or get counted twice.
+  const uniqueEmails = [...new Set(participantEmails.map(normalizeEmail))];
+  const n = uniqueEmails.length;
   const base = Math.floor(amountCents / n);
   const remainder = amountCents % n;
   const shares: Record<string, number> = {};
-  participantEmails.forEach((email, index) => {
-    shares[normalizeEmail(email)] = base + (index < remainder ? 1 : 0);
+  uniqueEmails.forEach((email, index) => {
+    shares[email] = base + (index < remainder ? 1 : 0);
   });
   return shares;
 }
 
 function normalizeShareKeys(shares: Record<string, number>): Record<string, number> {
+  // Add amounts for colliding normalized keys instead of letting the later
+  // entry silently overwrite the earlier one (e.g. "bob@x.com" and
+  // "Bob@x.com" both present in the raw input).
   const normalized: Record<string, number> = {};
   for (const [email, amount] of Object.entries(shares)) {
-    normalized[normalizeEmail(email)] = amount;
+    const key = normalizeEmail(email);
+    normalized[key] = (normalized[key] ?? 0) + amount;
   }
   return normalized;
 }
@@ -64,6 +79,11 @@ export async function addExpense(
     for (const email of Object.keys(participantShares)) {
       assertMember(group, email);
     }
+  }
+
+  const sharesTotal = Object.values(participantShares).reduce((a, b) => a + b, 0);
+  if (sharesTotal !== input.amountCents) {
+    throw new InvalidSplitError();
   }
 
   const expense: ExpenseDoc = {
