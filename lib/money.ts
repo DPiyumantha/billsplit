@@ -8,5 +8,10 @@ export function parseDollarsToCents(input: string): number | null {
   if (trimmed === "") return null;
   if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return null;
   const [dollars, cents = ""] = trimmed.split(".");
-  return parseInt(dollars, 10) * 100 + parseInt(cents.padEnd(2, "0"), 10);
+  const totalCents = parseInt(dollars, 10) * 100 + parseInt(cents.padEnd(2, "0"), 10);
+  // An absurdly large input (e.g. 20+ digits) can overflow to a non-integer
+  // float even though the regex above only matched digits — reject it rather
+  // than silently handing the caller a value that violates "money is always
+  // an exact integer number of cents."
+  return Number.isSafeInteger(totalCents) ? totalCents : null;
 }
