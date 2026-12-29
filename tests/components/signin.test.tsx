@@ -14,5 +14,5 @@ test("renders a Sign in with Google button", () => {
 test("clicking the button calls signIn with google", () => {
   render(<SignInPage />);
   fireEvent.click(screen.getByRole("button", { name: /sign in with google/i }));
-  expect(signIn).toHaveBeenCalledWith("google");
+  expect(signIn).toHaveBeenCalledWith("google", { redirectTo: "/dashboard" });
 });
