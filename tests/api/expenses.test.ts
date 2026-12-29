@@ -132,9 +132,8 @@ test("POST /api/groups/[id]/expenses with a valid equal split returns 201 with e
 
   expect(res.status).toBe(201);
   const body = await res.json();
-  expect(body.expense.participantShares["alice@x.com"] + body.expense.participantShares["bob@x.com"]).toBe(
-    1001,
-  );
+  expect(body.expense.participantShares["alice@x.com"]).toBe(501);
+  expect(body.expense.participantShares["bob@x.com"]).toBe(500);
 });
 
 test("POST /api/groups/[id]/expenses over the rate limit returns 429", async () => {
