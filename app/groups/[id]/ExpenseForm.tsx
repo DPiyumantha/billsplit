@@ -2,30 +2,53 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { parseDollarsToCents } from "@/lib/money";
+import { formatDollars, parseDollarsToCents } from "@/lib/money";
+import type { ExpenseView } from "@/app/groups/[id]/ExpensesList";
 
-export default function AddExpenseForm({
+function centsToInput(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+export default function ExpenseForm({
   groupId,
   currentUserEmail,
   memberEmails,
   displayNames = {},
-  onAdded,
+  expense,
+  onSaved,
+  onCancel,
 }: {
   groupId: string;
   currentUserEmail: string;
   memberEmails: string[];
   displayNames?: Record<string, string>;
-  onAdded?: () => void;
+  /** The expense to edit. Leave out to add a new one. */
+  expense?: ExpenseView;
+  onSaved?: () => void;
+  onCancel?: () => void;
 }) {
-  const [description, setDescription] = useState("");
-  const [amountInput, setAmountInput] = useState("");
-  const [paidByEmail, setPaidByEmail] = useState(currentUserEmail);
-  const [participantEmails, setParticipantEmails] = useState<string[]>(memberEmails);
-  const [splitType, setSplitType] = useState<"equal" | "custom">("equal");
-  const [customAmounts, setCustomAmounts] = useState<Record<string, string>>({});
+  const [description, setDescription] = useState(expense?.description ?? "");
+  const [amountInput, setAmountInput] = useState(
+    expense ? centsToInput(expense.amountCents) : "",
+  );
+  const [paidByEmail, setPaidByEmail] = useState(expense?.paidByEmail ?? currentUserEmail);
+  const [participantEmails, setParticipantEmails] = useState<string[]>(
+    expense ? Object.keys(expense.participantShares) : memberEmails,
+  );
+  const [splitType, setSplitType] = useState<"equal" | "custom">(expense?.splitType ?? "equal");
+  const [customAmounts, setCustomAmounts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      Object.entries(expense?.participantShares ?? {}).map(([email, cents]) => [
+        email,
+        centsToInput(cents),
+      ]),
+    ),
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  const idPrefix = expense ? `expense-${expense.id}` : "expense";
+  const action = expense ? "save" : "add";
 
   function toggleParticipant(email: string) {
     setParticipantEmails((prev) =>
@@ -40,6 +63,10 @@ export default function AddExpenseForm({
     const amountCents = parseDollarsToCents(amountInput);
     if (amountCents === null) {
       setError("Enter a valid amount, e.g. 12.50");
+      return;
+    }
+    if (participantEmails.length === 0) {
+      setError("Choose at least one participant");
       return;
     }
 
@@ -69,19 +96,29 @@ export default function AddExpenseForm({
         }
         customShares[email] = cents;
       }
+      const total = Object.values(customShares).reduce((sum, share) => sum + share, 0);
+      if (total !== amountCents) {
+        setError(
+          `Custom amounts add up to ${formatDollars(total)}, but the expense is ${formatDollars(amountCents)}`,
+        );
+        return;
+      }
       body.customShares = customShares;
     }
 
     setSubmitting(true);
     try {
-      const response = await fetch(`/api/groups/${groupId}/expenses`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      const response = await fetch(
+        `/api/groups/${groupId}/expenses${expense ? `/${expense.id}` : ""}`,
+        {
+          method: expense ? "PUT" : "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
 
       if (!response.ok) {
-        let message = "Failed to add expense";
+        let message = `Failed to ${action} expense`;
         try {
           const data = await response.json();
           if (typeof data?.error === "string") message = data.error;
@@ -92,14 +129,16 @@ export default function AddExpenseForm({
         return;
       }
 
-      setDescription("");
-      setAmountInput("");
-      setPaidByEmail(currentUserEmail);
-      setCustomAmounts({});
-      onAdded?.();
+      if (!expense) {
+        setDescription("");
+        setAmountInput("");
+        setPaidByEmail(currentUserEmail);
+        setCustomAmounts({});
+      }
+      onSaved?.();
       router.refresh();
     } catch {
-      setError("Network error — failed to add expense");
+      setError(`Network error — failed to ${action} expense`);
     } finally {
       setSubmitting(false);
     }
@@ -108,12 +147,13 @@ export default function AddExpenseForm({
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <div>
-        <label htmlFor="expense-description" className="field-label">
+        <label htmlFor={`${idPrefix}-description`} className="field-label">
           Description
         </label>
         <input
-          id="expense-description"
+          id={`${idPrefix}-description`}
           type="text"
+          autoFocus={expense !== undefined}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           className="field"
@@ -121,7 +161,7 @@ export default function AddExpenseForm({
       </div>
 
       <div>
-        <label htmlFor="expense-amount" className="field-label">
+        <label htmlFor={`${idPrefix}-amount`} className="field-label">
           Amount
         </label>
         <div className="relative">
@@ -129,7 +169,7 @@ export default function AddExpenseForm({
             $
           </span>
           <input
-            id="expense-amount"
+            id={`${idPrefix}-amount`}
             type="text"
             inputMode="decimal"
             value={amountInput}
@@ -140,11 +180,11 @@ export default function AddExpenseForm({
       </div>
 
       <div>
-        <label htmlFor="expense-paid-by" className="field-label">
+        <label htmlFor={`${idPrefix}-paid-by`} className="field-label">
           Paid by
         </label>
         <select
-          id="expense-paid-by"
+          id={`${idPrefix}-paid-by`}
           value={paidByEmail}
           onChange={(e) => setPaidByEmail(e.target.value)}
           className="field"
@@ -202,7 +242,7 @@ export default function AddExpenseForm({
             {participantEmails.map((email) => (
               <div key={email}>
                 <label
-                  htmlFor={`custom-amount-${email}`}
+                  htmlFor={`${idPrefix}-custom-${email}`}
                   className="mb-1.5 block text-sm text-ink-soft wrap-anywhere"
                 >{`Amount for ${displayNames[email] ?? email}`}</label>
                 <div className="relative">
@@ -213,7 +253,7 @@ export default function AddExpenseForm({
                     $
                   </span>
                   <input
-                    id={`custom-amount-${email}`}
+                    id={`${idPrefix}-custom-${email}`}
                     type="text"
                     inputMode="decimal"
                     value={customAmounts[email] ?? ""}
@@ -236,8 +276,19 @@ export default function AddExpenseForm({
       )}
 
       <button type="submit" disabled={submitting} className="btn">
-        {submitting ? "Adding expense…" : "Add expense"}
+        {expense
+          ? submitting
+            ? "Saving changes…"
+            : "Save changes"
+          : submitting
+            ? "Adding expense…"
+            : "Add expense"}
       </button>
+      {onCancel && (
+        <button type="button" onClick={onCancel} className="btn-quiet">
+          Cancel
+        </button>
+      )}
     </form>
   );
 }

@@ -6,6 +6,8 @@ export const groupCreateSchema = z.object({
 
 export const memberAddSchema = z.object({
   email: z.email(),
+  // Existing equal-split expenses the new member should share.
+  expenseIds: z.array(z.string()).default([]),
 });
 
 export const expenseCreateSchema = z
