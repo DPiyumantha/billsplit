@@ -110,7 +110,7 @@ test("BalancesPanel renders each simplified debt as an owes line", () => {
     />,
   );
 
-  expect(screen.getByRole("listitem")).toHaveTextContent("alice@x.com owes bob@x.com $12.34");
+  expect(screen.getByRole("listitem")).toHaveTextContent("alice@x.com owes bob@x.com LKR 12.34");
 });
 
 test("MembersPanel shows an error on a failed submission", async () => {
@@ -369,7 +369,7 @@ test("group components show names, fall back to email, and still submit emails",
   expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
     "Alice Perera",
     "bob@x.com",
-    "Alice Perera owes bob@x.com $5.00",
+    "Alice Perera owes bob@x.com LKR\u00a05.00",
   ]);
   unmount();
 
@@ -486,7 +486,7 @@ test("editing a custom split prefills shares and explains a total that doesn't a
   fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "12.00" } });
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("$10.00");
-  expect(screen.getByRole("alert")).toHaveTextContent("$12.00");
+  expect(await screen.findByRole("alert")).toHaveTextContent("LKR 10.00");
+  expect(screen.getByRole("alert")).toHaveTextContent("LKR 12.00");
   expect(fetchMock).not.toHaveBeenCalled();
 });

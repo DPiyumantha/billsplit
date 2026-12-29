@@ -34,6 +34,6 @@ This app was built with security and abuse-resistance in mind from the start. Ho
 - **Rate limiting:** every mutating API route is rate-limited per signed-in user (30 requests per 60 seconds), backed by MongoDB.
 - **Authentication:** sign-in is handled by Google OAuth via Auth.js, using JWT sessions. This app never stores passwords.
 - **Authorization:** every group action checks that the caller is actually a member of that group (matched by normalized email) before allowing it.
-- **Money handling:** all amounts are stored and computed as whole integer cents, never floating-point dollars, to avoid rounding bugs in splits and balances.
+- **Money handling:** all amounts are stored and computed as whole integer cents, never floating-point rupees, to avoid rounding bugs in splits and balances.
 - **DDoS posture:** Vercel's platform provides baseline edge-level protection against volumetric attacks on the free/hobby tier, and this app's own per-user rate limiting protects signed-in endpoints from abuse by a single account. There is no dedicated WAF or bot-mitigation layer beyond what Vercel includes by default. This is adequate for a small app used by a friend group, not a substitute for a paid security product at larger scale.
 - **Known dependency risk:** there's a currently-unresolved issue with the MongoDB driver version this project's auth adapter depends on — see the "Known dependency risk" note at the bottom of [SETUP.md](./SETUP.md) for details.
