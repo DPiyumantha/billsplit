@@ -110,6 +110,143 @@ test("BalancesPanel renders each simplified debt as an owes line", () => {
   expect(screen.getByText("alice@x.com owes bob@x.com $12.34")).toBeInTheDocument();
 });
 
+test("MembersPanel shows an error on a failed submission", async () => {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: false,
+    json: async () => ({ error: "Already a member" }),
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(<MembersPanel groupId="g1" memberEmails={["alice@x.com"]} />);
+
+  fireEvent.change(screen.getByRole("textbox", { name: /email/i }), {
+    target: { value: "alice@x.com" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /add member/i }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Already a member");
+});
+
+test("MembersPanel shows an error when the request throws", async () => {
+  const fetchMock = vi.fn().mockRejectedValue(new Error("network down"));
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(<MembersPanel groupId="g1" memberEmails={["alice@x.com"]} />);
+
+  fireEvent.change(screen.getByRole("textbox", { name: /email/i }), {
+    target: { value: "bob@x.com" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /add member/i }));
+
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+});
+
+test("AddExpenseForm shows an error and does not submit when the amount is invalid", async () => {
+  const fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(<AddExpenseForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+
+  fireEvent.change(screen.getByLabelText(/description/i), { target: { value: "Dinner" } });
+  fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "1,234.56" } });
+
+  fireEvent.click(screen.getByRole("button", { name: /add expense/i }));
+
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("AddExpenseForm shows an error on a failed submission", async () => {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: false,
+    json: async () => ({ error: "Too many requests" }),
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(<AddExpenseForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+
+  fireEvent.change(screen.getByLabelText(/description/i), { target: { value: "Dinner" } });
+  fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "10.00" } });
+  fireEvent.click(screen.getByRole("button", { name: /add expense/i }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Too many requests");
+});
+
+test("AddExpenseForm treats a blank custom-share field as 0 cents instead of rejecting it", () => {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ expense: {} }),
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(<AddExpenseForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+
+  fireEvent.change(screen.getByLabelText(/description/i), { target: { value: "Dinner" } });
+  fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "10.00" } });
+  fireEvent.click(screen.getByRole("radio", { name: /custom/i }));
+
+  fireEvent.change(screen.getByLabelText("Amount for alice@x.com"), { target: { value: "10.00" } });
+  // Bob's field is left blank.
+
+  fireEvent.click(screen.getByRole("button", { name: /add expense/i }));
+
+  expect(fetchMock).toHaveBeenCalledWith("/api/groups/g1/expenses", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      description: "Dinner",
+      amountCents: 1000,
+      splitType: "custom",
+      participantEmails: ["alice@x.com", "bob@x.com"],
+      customShares: { "alice@x.com": 1000, "bob@x.com": 0 },
+    }),
+  });
+});
+
+test("AddExpenseForm reflects a newly-added member's checkbox when remounted with fresh memberEmails (simulating the page.tsx key change)", () => {
+  const { rerender } = render(
+    <AddExpenseForm key="alice@x.com" groupId="g1" memberEmails={["alice@x.com"]} />,
+  );
+
+  expect(screen.queryByText("bob@x.com")).not.toBeInTheDocument();
+
+  rerender(
+    <AddExpenseForm key="alice@x.com,bob@x.com" groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />,
+  );
+
+  const bobCheckbox = screen.getByRole("checkbox", { name: "bob@x.com" });
+  expect(bobCheckbox).toBeInTheDocument();
+  expect(bobCheckbox).toBeChecked();
+});
+
+test("SettleUpForm shows an error and does not submit when the amount is invalid", async () => {
+  const fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(<SettleUpForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+
+  fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "12abc" } });
+  fireEvent.click(screen.getByRole("button", { name: /settle up/i }));
+
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("SettleUpForm shows an error on a failed submission", async () => {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: false,
+    json: async () => ({ error: "Cannot settle up with yourself" }),
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(<SettleUpForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+
+  fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "25.00" } });
+  fireEvent.click(screen.getByRole("button", { name: /settle up/i }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Cannot settle up with yourself");
+});
+
 test("SettleUpForm submits fromEmail, toEmail, and amountCents", () => {
   const fetchMock = vi.fn().mockResolvedValue({
     ok: true,

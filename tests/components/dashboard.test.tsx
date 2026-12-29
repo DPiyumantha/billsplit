@@ -65,4 +65,20 @@ test("CreateGroupForm does not call onCreated when the request fails", async () 
 
   await waitFor(() => expect(fetchMock).toHaveBeenCalled());
   expect(onCreated).not.toHaveBeenCalled();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Invalid");
+});
+
+test("CreateGroupForm shows an error on a network failure and does not call onCreated", async () => {
+  const fetchMock = vi.fn().mockRejectedValue(new Error("network down"));
+  vi.stubGlobal("fetch", fetchMock);
+  const onCreated = vi.fn();
+
+  render(<CreateGroupForm onCreated={onCreated} />);
+
+  const input = screen.getByRole("textbox", { name: /group name/i });
+  fireEvent.change(input, { target: { value: "New Group" } });
+  fireEvent.click(screen.getByRole("button", { name: /create/i }));
+
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(onCreated).not.toHaveBeenCalled();
 });
