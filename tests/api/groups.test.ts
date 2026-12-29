@@ -79,6 +79,20 @@ test("POST /api/groups with a valid body returns 201 and includes the caller as 
   expect(body.group.memberEmails).toContain("alice@x.com");
 });
 
+test("POST /api/groups with malformed JSON returns 400 instead of crashing", async () => {
+  mockAuth.mockResolvedValue({ user: { email: "alice@x.com" } });
+
+  const res = await POST(
+    new Request("http://localhost/api/groups", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{not json",
+    }),
+  );
+
+  expect(res.status).toBe(400);
+});
+
 test("POST /api/groups with an invalid body returns 400", async () => {
   mockAuth.mockResolvedValue({ user: { email: "alice@x.com" } });
 

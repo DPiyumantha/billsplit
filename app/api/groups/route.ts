@@ -1,25 +1,13 @@
 import { auth } from "@/lib/auth";
-import { requireSessionEmail, UnauthorizedError, ForbiddenError } from "@/lib/auth-helpers";
+import { requireSessionEmail } from "@/lib/auth-helpers";
 import { getDb } from "@/lib/mongodb";
-import { createGroup, getGroupsForEmail, normalizeEmail, GroupNotFoundError } from "@/lib/groups";
+import { createGroup, getGroupsForEmail, normalizeEmail } from "@/lib/groups";
 import { groupCreateSchema } from "@/lib/validation";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { handleError } from "@/lib/api-errors";
 
 const RATE_LIMIT = 30;
 const RATE_LIMIT_WINDOW_MS = 60_000;
-
-function handleError(err: unknown): Response {
-  if (err instanceof UnauthorizedError) {
-    return Response.json({ error: err.message }, { status: 401 });
-  }
-  if (err instanceof ForbiddenError) {
-    return Response.json({ error: err.message }, { status: 403 });
-  }
-  if (err instanceof GroupNotFoundError) {
-    return Response.json({ error: err.message }, { status: 404 });
-  }
-  throw err;
-}
 
 export async function GET(): Promise<Response> {
   try {

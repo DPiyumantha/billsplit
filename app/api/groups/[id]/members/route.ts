@@ -1,33 +1,13 @@
 import { auth } from "@/lib/auth";
-import { requireSessionEmail, assertGroupMember, UnauthorizedError, ForbiddenError } from "@/lib/auth-helpers";
+import { requireSessionEmail, assertGroupMember } from "@/lib/auth-helpers";
 import { getDb } from "@/lib/mongodb";
-import { getGroupById, addMemberByEmail, normalizeEmail, GroupNotFoundError } from "@/lib/groups";
-import { NotGroupMemberError } from "@/lib/errors";
-import { SelfSettlementError } from "@/lib/settlements";
+import { getGroupById, addMemberByEmail, normalizeEmail } from "@/lib/groups";
 import { memberAddSchema } from "@/lib/validation";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { handleError } from "@/lib/api-errors";
 
 const RATE_LIMIT = 30;
 const RATE_LIMIT_WINDOW_MS = 60_000;
-
-function handleError(err: unknown): Response {
-  if (err instanceof UnauthorizedError) {
-    return Response.json({ error: err.message }, { status: 401 });
-  }
-  if (err instanceof ForbiddenError) {
-    return Response.json({ error: err.message }, { status: 403 });
-  }
-  if (err instanceof GroupNotFoundError) {
-    return Response.json({ error: err.message }, { status: 404 });
-  }
-  if (err instanceof NotGroupMemberError) {
-    return Response.json({ error: err.message }, { status: 400 });
-  }
-  if (err instanceof SelfSettlementError) {
-    return Response.json({ error: err.message }, { status: 400 });
-  }
-  throw err;
-}
 
 export async function POST(
   request: Request,
