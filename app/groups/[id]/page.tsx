@@ -7,6 +7,7 @@ import { getGroupById, normalizeEmail } from "@/lib/groups";
 import { listExpensesForGroup, type ExpenseDoc } from "@/lib/expenses";
 import { listSettlementsForGroup, type SettlementDoc } from "@/lib/settlements";
 import { calculateNetBalances, simplifyDebts } from "@/lib/balances";
+import { getDisplayNames } from "@/lib/users";
 import { formatDollars } from "@/lib/money";
 import AppShell from "@/app/AppShell";
 import MembersPanel from "@/app/groups/[id]/MembersPanel";
@@ -14,7 +15,13 @@ import AddExpenseForm from "@/app/groups/[id]/AddExpenseForm";
 import BalancesPanel from "@/app/groups/[id]/BalancesPanel";
 import SettleUpForm from "@/app/groups/[id]/SettleUpForm";
 
-function ExpensesList({ expenses }: { expenses: ExpenseDoc[] }) {
+function ExpensesList({
+  expenses,
+  displayNames,
+}: {
+  expenses: ExpenseDoc[];
+  displayNames: Record<string, string>;
+}) {
   if (expenses.length === 0) {
     return (
       <p className="border-t border-rule py-5 text-ink-soft">
@@ -31,7 +38,9 @@ function ExpensesList({ expenses }: { expenses: ExpenseDoc[] }) {
         >
           <div className="min-w-0 wrap-anywhere">
             <p className="font-semibold">{expense.description}</p>
-            <p className="mt-0.5 text-sm text-ink-soft">Paid by {expense.paidByEmail}</p>
+            <p className="mt-0.5 text-sm text-ink-soft">
+              Paid by {displayNames[expense.paidByEmail] ?? expense.paidByEmail}
+            </p>
           </div>
           <p className="shrink-0 text-lg font-semibold tabular-nums">
             {formatDollars(expense.amountCents)}
@@ -42,7 +51,13 @@ function ExpensesList({ expenses }: { expenses: ExpenseDoc[] }) {
   );
 }
 
-function SettlementsList({ settlements }: { settlements: SettlementDoc[] }) {
+function SettlementsList({
+  settlements,
+  displayNames,
+}: {
+  settlements: SettlementDoc[];
+  displayNames: Record<string, string>;
+}) {
   if (settlements.length === 0) {
     return (
       <p className="border-t border-rule py-5 text-ink-soft">
@@ -58,7 +73,9 @@ function SettlementsList({ settlements }: { settlements: SettlementDoc[] }) {
           className="flex items-baseline justify-between gap-6 border-b border-rule py-4"
         >
           <p className="min-w-0 wrap-anywhere">
-            {settlement.fromEmail} <span className="text-ink-soft">paid</span> {settlement.toEmail}
+            {displayNames[settlement.fromEmail] ?? settlement.fromEmail}{" "}
+            <span className="text-ink-soft">paid</span>{" "}
+            {displayNames[settlement.toEmail] ?? settlement.toEmail}
           </p>
           <p className="shrink-0 font-semibold tabular-nums">
             {formatDollars(settlement.amountCents)}
@@ -107,6 +124,7 @@ export default async function GroupDetailPage({
 
   const expenses = await listExpensesForGroup(db, id);
   const settlements = await listSettlementsForGroup(db, id);
+  const displayNames = await getDisplayNames(db, group.memberEmails);
 
   const netBalances = calculateNetBalances(
     expenses.map((expense) => ({
@@ -142,7 +160,7 @@ export default async function GroupDetailPage({
         </p>
         <div>
           <h2 className="mb-2 text-lg">Balances</h2>
-          <BalancesPanel simplifiedDebts={simplifiedDebts} />
+          <BalancesPanel simplifiedDebts={simplifiedDebts} displayNames={displayNames} />
         </div>
       </section>
 
@@ -159,21 +177,23 @@ export default async function GroupDetailPage({
         <div className="space-y-12">
           <section>
             <h2 className="mb-4 text-xl">Expenses</h2>
-            <ExpensesList expenses={expenses} />
+            <ExpensesList expenses={expenses} displayNames={displayNames} />
           </section>
           <section>
             <h2 className="mb-4 text-xl">Settlements</h2>
-            <SettlementsList settlements={settlements} />
+            <SettlementsList settlements={settlements} displayNames={displayNames} />
           </section>
         </div>
 
         <div className="divide-y divide-rule rounded-lg bg-sheet px-5 sm:px-6">
           <section id="add-expense" className="scroll-mt-4 py-6">
-            <h2 className="mb-2 text-xl">Add an expense</h2>
+            <h2 className="mb-4 text-xl">Add an expense</h2>
             <AddExpenseForm
               key={`expense-${membersKey}`}
               groupId={id}
+              currentUserEmail={normalizeEmail(email)}
               memberEmails={group.memberEmails}
+              displayNames={displayNames}
             />
           </section>
           <section id="settle-up" className="scroll-mt-4 py-6">
@@ -182,11 +202,16 @@ export default async function GroupDetailPage({
               key={`settle-${membersKey}`}
               groupId={id}
               memberEmails={group.memberEmails}
+              displayNames={displayNames}
             />
           </section>
           <section className="py-6">
             <h2 className="mb-4 text-xl">Members</h2>
-            <MembersPanel groupId={id} memberEmails={group.memberEmails} />
+            <MembersPanel
+              groupId={id}
+              memberEmails={group.memberEmails}
+              displayNames={displayNames}
+            />
           </section>
         </div>
       </div>

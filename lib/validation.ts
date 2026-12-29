@@ -12,6 +12,7 @@ export const expenseCreateSchema = z
   .object({
     description: z.string().min(1).max(200),
     amountCents: z.int().positive(),
+    paidByEmail: z.email().optional(),
     splitType: z.enum(["equal", "custom"]),
     participantEmails: z.array(z.email()).min(1),
     customShares: z.record(z.email(), z.int().nonnegative()).optional(),

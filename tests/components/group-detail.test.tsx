@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom";
 import { afterEach, expect, test, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import MembersPanel from "@/app/groups/[id]/MembersPanel";
 import AddExpenseForm from "@/app/groups/[id]/AddExpenseForm";
 import BalancesPanel from "@/app/groups/[id]/BalancesPanel";
@@ -33,7 +33,7 @@ test("MembersPanel submits the entered email to the group's members endpoint", (
 });
 
 test("AddExpenseForm shows a per-participant amount input when toggled to custom split", () => {
-  render(<AddExpenseForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+  render(<AddExpenseForm groupId="g1" currentUserEmail="alice@x.com" memberEmails={["alice@x.com", "bob@x.com"]} />);
 
   expect(screen.queryByLabelText("Amount for alice@x.com")).not.toBeInTheDocument();
 
@@ -50,7 +50,7 @@ test("AddExpenseForm submits splitType and customShares for a custom split", () 
   });
   vi.stubGlobal("fetch", fetchMock);
 
-  render(<AddExpenseForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+  render(<AddExpenseForm groupId="g1" currentUserEmail="alice@x.com" memberEmails={["alice@x.com", "bob@x.com"]} />);
 
   fireEvent.change(screen.getByLabelText(/description/i), { target: { value: "Dinner" } });
   fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "10.00" } });
@@ -67,6 +67,7 @@ test("AddExpenseForm submits splitType and customShares for a custom split", () 
     body: JSON.stringify({
       description: "Dinner",
       amountCents: 1000,
+      paidByEmail: "alice@x.com",
       splitType: "custom",
       participantEmails: ["alice@x.com", "bob@x.com"],
       customShares: { "alice@x.com": 600, "bob@x.com": 400 },
@@ -81,7 +82,7 @@ test("AddExpenseForm omits customShares for an equal split", () => {
   });
   vi.stubGlobal("fetch", fetchMock);
 
-  render(<AddExpenseForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+  render(<AddExpenseForm groupId="g1" currentUserEmail="alice@x.com" memberEmails={["alice@x.com", "bob@x.com"]} />);
 
   fireEvent.change(screen.getByLabelText(/description/i), { target: { value: "Lunch" } });
   fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "12.50" } });
@@ -94,6 +95,7 @@ test("AddExpenseForm omits customShares for an equal split", () => {
     body: JSON.stringify({
       description: "Lunch",
       amountCents: 1250,
+      paidByEmail: "alice@x.com",
       splitType: "equal",
       participantEmails: ["alice@x.com", "bob@x.com"],
     }),
@@ -141,11 +143,37 @@ test("MembersPanel shows an error when the request throws", async () => {
   expect(await screen.findByRole("alert")).toBeInTheDocument();
 });
 
+test("AddExpenseForm defaults the payer to the current user, submits a chosen payer, then resets", async () => {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ expense: {} }),
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(
+    <AddExpenseForm
+      groupId="g1"
+      currentUserEmail="bob@x.com"
+      memberEmails={["alice@x.com", "bob@x.com", "carol@x.com"]}
+    />,
+  );
+
+  const payer = screen.getByLabelText(/^paid by$/i);
+  expect(payer).toHaveValue("bob@x.com");
+
+  fireEvent.change(payer, { target: { value: "carol@x.com" } });
+  fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "9.00" } });
+  fireEvent.click(screen.getByRole("button", { name: /add expense/i }));
+
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body).paidByEmail).toBe("carol@x.com");
+  await waitFor(() => expect(payer).toHaveValue("bob@x.com"));
+});
+
 test("AddExpenseForm shows an error and does not submit when the amount is invalid", async () => {
   const fetchMock = vi.fn();
   vi.stubGlobal("fetch", fetchMock);
 
-  render(<AddExpenseForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+  render(<AddExpenseForm groupId="g1" currentUserEmail="alice@x.com" memberEmails={["alice@x.com", "bob@x.com"]} />);
 
   fireEvent.change(screen.getByLabelText(/description/i), { target: { value: "Dinner" } });
   fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "1,234.56" } });
@@ -163,7 +191,7 @@ test("AddExpenseForm shows an error on a failed submission", async () => {
   });
   vi.stubGlobal("fetch", fetchMock);
 
-  render(<AddExpenseForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+  render(<AddExpenseForm groupId="g1" currentUserEmail="alice@x.com" memberEmails={["alice@x.com", "bob@x.com"]} />);
 
   fireEvent.change(screen.getByLabelText(/description/i), { target: { value: "Dinner" } });
   fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "10.00" } });
@@ -179,7 +207,7 @@ test("AddExpenseForm treats a blank custom-share field as 0 cents instead of rej
   });
   vi.stubGlobal("fetch", fetchMock);
 
-  render(<AddExpenseForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+  render(<AddExpenseForm groupId="g1" currentUserEmail="alice@x.com" memberEmails={["alice@x.com", "bob@x.com"]} />);
 
   fireEvent.change(screen.getByLabelText(/description/i), { target: { value: "Dinner" } });
   fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "10.00" } });
@@ -196,6 +224,7 @@ test("AddExpenseForm treats a blank custom-share field as 0 cents instead of rej
     body: JSON.stringify({
       description: "Dinner",
       amountCents: 1000,
+      paidByEmail: "alice@x.com",
       splitType: "custom",
       participantEmails: ["alice@x.com", "bob@x.com"],
       customShares: { "alice@x.com": 1000, "bob@x.com": 0 },
@@ -205,13 +234,13 @@ test("AddExpenseForm treats a blank custom-share field as 0 cents instead of rej
 
 test("AddExpenseForm reflects a newly-added member's checkbox when remounted with fresh memberEmails (simulating the page.tsx key change)", () => {
   const { rerender } = render(
-    <AddExpenseForm key="alice@x.com" groupId="g1" memberEmails={["alice@x.com"]} />,
+    <AddExpenseForm key="alice@x.com" groupId="g1" currentUserEmail="alice@x.com" memberEmails={["alice@x.com"]} />,
   );
 
   expect(screen.queryByText("bob@x.com")).not.toBeInTheDocument();
 
   rerender(
-    <AddExpenseForm key="alice@x.com,bob@x.com" groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />,
+    <AddExpenseForm key="alice@x.com,bob@x.com" groupId="g1" currentUserEmail="alice@x.com" memberEmails={["alice@x.com", "bob@x.com"]} />,
   );
 
   const bobCheckbox = screen.getByRole("checkbox", { name: "bob@x.com" });
@@ -289,6 +318,7 @@ test("AddExpenseForm and SettleUpForm remount cleanly as keyed siblings when mem
       <AddExpenseForm
         key={`expense-${membersKey1}`}
         groupId="g1"
+        currentUserEmail="alice@x.com"
         memberEmails={["alice@x.com"]}
       />
       <SettleUpForm key={`settle-${membersKey1}`} groupId="g1" memberEmails={["alice@x.com"]} />
@@ -300,6 +330,7 @@ test("AddExpenseForm and SettleUpForm remount cleanly as keyed siblings when mem
       <AddExpenseForm
         key={`expense-${membersKey2}`}
         groupId="g1"
+        currentUserEmail="alice@x.com"
         memberEmails={["alice@x.com", "bob@x.com"]}
       />
       <SettleUpForm
@@ -310,11 +341,56 @@ test("AddExpenseForm and SettleUpForm remount cleanly as keyed siblings when mem
     </>,
   );
 
-  // Exactly one AddExpenseForm checkbox label for bob, and one <option> for
-  // bob in each of SettleUpForm's two selects (from/to) — three total, not
-  // six. A stale leftover form (the bug this guards against) would double
+  // Exactly one AddExpenseForm checkbox label and one payer <option> for bob,
+  // and one <option> for bob in each of SettleUpForm's two selects (from/to)
+  // — four total, not eight. A stale leftover form (the bug this guards against) would double
   // every one of these counts.
-  expect(screen.getAllByText("bob@x.com")).toHaveLength(3);
+  expect(screen.getAllByText("bob@x.com")).toHaveLength(4);
   expect(screen.getAllByRole("button", { name: /add expense/i })).toHaveLength(1);
   expect(screen.getAllByRole("button", { name: /settle up/i })).toHaveLength(1);
+});
+
+test("group components show names, fall back to email, and still submit emails", () => {
+  const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+  vi.stubGlobal("fetch", fetchMock);
+  const memberEmails = ["alice@x.com", "bob@x.com"];
+  const displayNames = { "alice@x.com": "Alice Perera" };
+
+  const { unmount } = render(
+    <>
+      <MembersPanel groupId="g1" memberEmails={memberEmails} displayNames={displayNames} />
+      <BalancesPanel
+        simplifiedDebts={[{ from: "alice@x.com", to: "bob@x.com", amountCents: 500 }]}
+        displayNames={displayNames}
+      />
+    </>,
+  );
+  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    "Alice Perera",
+    "bob@x.com",
+    "Alice Perera owes bob@x.com $5.00",
+  ]);
+  unmount();
+
+  const form = render(
+    <AddExpenseForm
+      groupId="g1"
+      currentUserEmail="alice@x.com"
+      memberEmails={memberEmails}
+      displayNames={displayNames}
+    />,
+  );
+  expect(screen.getByRole("option", { name: "Alice Perera (you)" })).toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "Alice Perera" })).toBeChecked();
+  fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "5" } });
+  fireEvent.click(screen.getByRole("button", { name: /add expense/i }));
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+    paidByEmail: "alice@x.com",
+    participantEmails: memberEmails,
+  });
+  form.unmount();
+
+  render(<SettleUpForm groupId="g1" memberEmails={memberEmails} displayNames={displayNames} />);
+  expect(screen.getAllByRole("option", { name: "Alice Perera" })).toHaveLength(2);
+  expect(screen.getByLabelText(/^from$/i)).toHaveValue("alice@x.com");
 });
