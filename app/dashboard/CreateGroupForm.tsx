@@ -43,26 +43,26 @@ export default function CreateGroupForm({ onCreated }: { onCreated: () => void }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-2 mb-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <div>
+        <label htmlFor="group-name" className="field-label">
+          Group name
+        </label>
+        <input
+          id="group-name"
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="field"
+        />
+      </div>
       {error && (
-        <p role="alert" className="text-red-600 text-sm">
+        <p role="alert" className="form-error">
           {error}
         </p>
       )}
-      <label htmlFor="group-name">Group name</label>
-      <input
-        id="group-name"
-        type="text"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        className="border border-gray-300 rounded px-2 py-1"
-      />
-      <button
-        type="submit"
-        disabled={submitting}
-        className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:opacity-50"
-      >
-        Create
+      <button type="submit" disabled={submitting} className="btn">
+        {submitting ? "Creating group…" : "Create group"}
       </button>
     </form>
   );

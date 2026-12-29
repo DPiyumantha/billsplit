@@ -51,34 +51,36 @@ export default function MembersPanel({
   }
 
   return (
-    <div className="mb-4">
-      <ul className="mb-2">
+    <>
+      <ul className="mb-5 space-y-2">
         {memberEmails.map((memberEmail) => (
-          <li key={memberEmail}>{memberEmail}</li>
+          <li key={memberEmail} className="wrap-anywhere">
+            {memberEmail}
+          </li>
         ))}
       </ul>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-2">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <div>
+          <label htmlFor="member-email" className="field-label">
+            Email
+          </label>
+          <input
+            id="member-email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="field"
+          />
+        </div>
         {error && (
-          <p role="alert" className="text-red-600 text-sm">
+          <p role="alert" className="form-error">
             {error}
           </p>
         )}
-        <label htmlFor="member-email">Email</label>
-        <input
-          id="member-email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="border border-gray-300 rounded px-2 py-1"
-        />
-        <button
-          type="submit"
-          disabled={submitting}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:opacity-50"
-        >
-          Add member
+        <button type="submit" disabled={submitting} className="btn btn-secondary">
+          {submitting ? "Adding member…" : "Add member"}
         </button>
       </form>
-    </div>
+    </>
   );
 }

@@ -15,3 +15,9 @@ export function parseDollarsToCents(input: string): number | null {
   // an exact integer number of cents."
   return Number.isSafeInteger(totalCents) ? totalCents : null;
 }
+
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+export function formatDollars(amountCents: number): string {
+  return usd.format(amountCents / 100);
+}

@@ -107,7 +107,7 @@ test("BalancesPanel renders each simplified debt as an owes line", () => {
     />,
   );
 
-  expect(screen.getByText("alice@x.com owes bob@x.com $12.34")).toBeInTheDocument();
+  expect(screen.getByRole("listitem")).toHaveTextContent("alice@x.com owes bob@x.com $12.34");
 });
 
 test("MembersPanel shows an error on a failed submission", async () => {

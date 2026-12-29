@@ -98,97 +98,120 @@ export default function AddExpenseForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-2 mb-4">
-      {error && (
-        <p role="alert" className="text-red-600 text-sm">
-          {error}
-        </p>
-      )}
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <p className="text-sm text-ink-soft">You will be recorded as the payer for this expense.</p>
 
-      <p className="text-sm text-gray-600">You will be recorded as the payer for this expense.</p>
+      <div>
+        <label htmlFor="expense-description" className="field-label">
+          Description
+        </label>
+        <input
+          id="expense-description"
+          type="text"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          className="field"
+        />
+      </div>
 
-      <label htmlFor="expense-description">Description</label>
-      <input
-        id="expense-description"
-        type="text"
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        className="border border-gray-300 rounded px-2 py-1"
-      />
+      <div>
+        <label htmlFor="expense-amount" className="field-label">
+          Amount
+        </label>
+        <div className="relative">
+          <span aria-hidden="true" className="absolute inset-y-0 left-3 flex items-center text-ink-soft">
+            $
+          </span>
+          <input
+            id="expense-amount"
+            type="text"
+            inputMode="decimal"
+            value={amountInput}
+            onChange={(e) => setAmountInput(e.target.value)}
+            className="field pl-7 tabular-nums"
+          />
+        </div>
+      </div>
 
-      <label htmlFor="expense-amount">Amount</label>
-      <input
-        id="expense-amount"
-        type="text"
-        value={amountInput}
-        onChange={(e) => setAmountInput(e.target.value)}
-        className="border border-gray-300 rounded px-2 py-1"
-      />
-
-      <fieldset className="border border-gray-300 rounded p-2">
-        <legend>Participants</legend>
+      <fieldset className="min-w-0">
+        <legend className="field-label">Participants</legend>
         {memberEmails.map((email) => (
-          <label key={email} className="flex items-center gap-1">
+          <label key={email} className="flex min-h-10 cursor-pointer items-center gap-3">
             <input
               type="checkbox"
               checked={participantEmails.includes(email)}
               onChange={() => toggleParticipant(email)}
+              className="size-5 shrink-0 cursor-pointer accent-carbon"
             />
-            {email}
+            <span className="min-w-0 wrap-anywhere">{email}</span>
           </label>
         ))}
       </fieldset>
 
-      <fieldset className="border border-gray-300 rounded p-2">
-        <legend>Split type</legend>
-        <label className="flex items-center gap-1">
-          <input
-            type="radio"
-            name="splitType"
-            value="equal"
-            checked={splitType === "equal"}
-            onChange={() => setSplitType("equal")}
-          />
-          Equal
-        </label>
-        <label className="flex items-center gap-1">
-          <input
-            type="radio"
-            name="splitType"
-            value="custom"
-            checked={splitType === "custom"}
-            onChange={() => setSplitType("custom")}
-          />
-          Custom
-        </label>
+      <fieldset className="min-w-0">
+        <legend className="field-label">Split type</legend>
+        <div className="grid grid-cols-2 gap-1 rounded-md border border-edge bg-white p-1">
+          {(["equal", "custom"] as const).map((type) => (
+            <label
+              key={type}
+              className="flex min-h-9 cursor-pointer items-center justify-center rounded-sm font-medium transition-colors hover:bg-sheet has-checked:bg-ink has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-carbon"
+            >
+              <input
+                type="radio"
+                name="splitType"
+                value={type}
+                checked={splitType === type}
+                onChange={() => setSplitType(type)}
+                className="sr-only"
+              />
+              {type === "equal" ? "Equal" : "Custom"}
+            </label>
+          ))}
+        </div>
       </fieldset>
 
       {splitType === "custom" && (
-        <fieldset className="border border-gray-300 rounded p-2">
-          <legend>Custom amounts</legend>
-          {participantEmails.map((email) => (
-            <div key={email} className="flex flex-col gap-1">
-              <label htmlFor={`custom-amount-${email}`}>{`Amount for ${email}`}</label>
-              <input
-                id={`custom-amount-${email}`}
-                type="text"
-                value={customAmounts[email] ?? ""}
-                onChange={(e) =>
-                  setCustomAmounts((prev) => ({ ...prev, [email]: e.target.value }))
-                }
-                className="border border-gray-300 rounded px-2 py-1"
-              />
-            </div>
-          ))}
+        <fieldset className="min-w-0">
+          <legend className="field-label">Custom amounts</legend>
+          <div className="space-y-3">
+            {participantEmails.map((email) => (
+              <div key={email}>
+                <label
+                  htmlFor={`custom-amount-${email}`}
+                  className="mb-1.5 block text-sm text-ink-soft wrap-anywhere"
+                >{`Amount for ${email}`}</label>
+                <div className="relative">
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-0 left-3 flex items-center text-ink-soft"
+                  >
+                    $
+                  </span>
+                  <input
+                    id={`custom-amount-${email}`}
+                    type="text"
+                    inputMode="decimal"
+                    value={customAmounts[email] ?? ""}
+                    onChange={(e) =>
+                      setCustomAmounts((prev) => ({ ...prev, [email]: e.target.value }))
+                    }
+                    className="field pl-7 tabular-nums"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
         </fieldset>
       )}
 
-      <button
-        type="submit"
-        disabled={submitting}
-        className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:opacity-50"
-      >
-        Add expense
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
+      )}
+
+      <button type="submit" disabled={submitting} className="btn">
+        {submitting ? "Adding expense…" : "Add expense"}
       </button>
     </form>
   );

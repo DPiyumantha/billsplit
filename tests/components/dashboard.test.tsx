@@ -12,8 +12,8 @@ afterEach(() => {
 
 test("GroupList renders a link per group name", () => {
   const groups = [
-    { _id: "1", name: "Roommates" },
-    { _id: "2", name: "Trip to Japan" },
+    { _id: "1", name: "Roommates", memberCount: 1 },
+    { _id: "2", name: "Trip to Japan", memberCount: 3 },
   ];
 
   render(<GroupList groups={groups} />);
