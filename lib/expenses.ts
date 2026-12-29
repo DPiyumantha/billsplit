@@ -63,8 +63,9 @@ export async function addExpense(
   input: ExpenseCreateInput,
   createdByEmail: string,
 ): Promise<ExpenseDoc> {
-  const paidByEmail = normalizeEmail(createdByEmail);
+  const paidByEmail = normalizeEmail(input.paidByEmail ?? createdByEmail);
 
+  assertMember(group, createdByEmail);
   assertMember(group, paidByEmail);
   for (const email of input.participantEmails) {
     assertMember(group, email);

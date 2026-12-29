@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 export default function MembersPanel({
   groupId,
   memberEmails,
+  displayNames = {},
   onAdded,
 }: {
   groupId: string;
   memberEmails: string[];
+  displayNames?: Record<string, string>;
   onAdded?: () => void;
 }) {
   const [email, setEmail] = useState("");
@@ -55,7 +57,7 @@ export default function MembersPanel({
       <ul className="mb-5 space-y-2">
         {memberEmails.map((memberEmail) => (
           <li key={memberEmail} className="wrap-anywhere">
-            {memberEmail}
+            {displayNames[memberEmail] ?? memberEmail}
           </li>
         ))}
       </ul>

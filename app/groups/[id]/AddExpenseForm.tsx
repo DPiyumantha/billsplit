@@ -6,15 +6,20 @@ import { parseDollarsToCents } from "@/lib/money";
 
 export default function AddExpenseForm({
   groupId,
+  currentUserEmail,
   memberEmails,
+  displayNames = {},
   onAdded,
 }: {
   groupId: string;
+  currentUserEmail: string;
   memberEmails: string[];
+  displayNames?: Record<string, string>;
   onAdded?: () => void;
 }) {
   const [description, setDescription] = useState("");
   const [amountInput, setAmountInput] = useState("");
+  const [paidByEmail, setPaidByEmail] = useState(currentUserEmail);
   const [participantEmails, setParticipantEmails] = useState<string[]>(memberEmails);
   const [splitType, setSplitType] = useState<"equal" | "custom">("equal");
   const [customAmounts, setCustomAmounts] = useState<Record<string, string>>({});
@@ -41,12 +46,14 @@ export default function AddExpenseForm({
     const body: {
       description: string;
       amountCents: number;
+      paidByEmail: string;
       splitType: "equal" | "custom";
       participantEmails: string[];
       customShares?: Record<string, number>;
     } = {
       description,
       amountCents,
+      paidByEmail,
       splitType,
       participantEmails,
     };
@@ -57,7 +64,7 @@ export default function AddExpenseForm({
         const raw = customAmounts[email] ?? "";
         const cents = raw.trim() === "" ? 0 : parseDollarsToCents(raw);
         if (cents === null) {
-          setError(`Enter a valid amount for ${email}, e.g. 12.50`);
+          setError(`Enter a valid amount for ${displayNames[email] ?? email}, e.g. 12.50`);
           return;
         }
         customShares[email] = cents;
@@ -87,6 +94,7 @@ export default function AddExpenseForm({
 
       setDescription("");
       setAmountInput("");
+      setPaidByEmail(currentUserEmail);
       setCustomAmounts({});
       onAdded?.();
       router.refresh();
@@ -99,8 +107,6 @@ export default function AddExpenseForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <p className="text-sm text-ink-soft">You will be recorded as the payer for this expense.</p>
-
       <div>
         <label htmlFor="expense-description" className="field-label">
           Description
@@ -133,6 +139,25 @@ export default function AddExpenseForm({
         </div>
       </div>
 
+      <div>
+        <label htmlFor="expense-paid-by" className="field-label">
+          Paid by
+        </label>
+        <select
+          id="expense-paid-by"
+          value={paidByEmail}
+          onChange={(e) => setPaidByEmail(e.target.value)}
+          className="field"
+        >
+          {memberEmails.map((email) => (
+            <option key={email} value={email}>
+              {displayNames[email] ?? email}
+              {email === currentUserEmail && " (you)"}
+            </option>
+          ))}
+        </select>
+      </div>
+
       <fieldset className="min-w-0">
         <legend className="field-label">Participants</legend>
         {memberEmails.map((email) => (
@@ -143,7 +168,7 @@ export default function AddExpenseForm({
               onChange={() => toggleParticipant(email)}
               className="size-5 shrink-0 cursor-pointer accent-carbon"
             />
-            <span className="min-w-0 wrap-anywhere">{email}</span>
+            <span className="min-w-0 wrap-anywhere">{displayNames[email] ?? email}</span>
           </label>
         ))}
       </fieldset>
@@ -179,7 +204,7 @@ export default function AddExpenseForm({
                 <label
                   htmlFor={`custom-amount-${email}`}
                   className="mb-1.5 block text-sm text-ink-soft wrap-anywhere"
-                >{`Amount for ${email}`}</label>
+                >{`Amount for ${displayNames[email] ?? email}`}</label>
                 <div className="relative">
                   <span
                     aria-hidden="true"

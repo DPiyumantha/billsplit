@@ -7,10 +7,12 @@ import { parseDollarsToCents } from "@/lib/money";
 export default function SettleUpForm({
   groupId,
   memberEmails,
+  displayNames = {},
   onSettled,
 }: {
   groupId: string;
   memberEmails: string[];
+  displayNames?: Record<string, string>;
   onSettled?: () => void;
 }) {
   const [fromEmail, setFromEmail] = useState(memberEmails[0] ?? "");
@@ -74,7 +76,7 @@ export default function SettleUpForm({
         >
           {memberEmails.map((memberEmail) => (
             <option key={memberEmail} value={memberEmail}>
-              {memberEmail}
+              {displayNames[memberEmail] ?? memberEmail}
             </option>
           ))}
         </select>
@@ -91,7 +93,7 @@ export default function SettleUpForm({
         >
           {memberEmails.map((memberEmail) => (
             <option key={memberEmail} value={memberEmail}>
-              {memberEmail}
+              {displayNames[memberEmail] ?? memberEmail}
             </option>
           ))}
         </select>

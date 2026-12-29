@@ -136,6 +136,58 @@ test("POST /api/groups/[id]/expenses with a valid equal split returns 201 with e
   expect(body.expense.participantShares["bob@x.com"]).toBe(500);
 });
 
+test("POST /api/groups/[id]/expenses records the chosen member as payer and the caller as creator", async () => {
+  const group = await createGroup(db, { name: "Trip", ownerEmail: "alice@x.com" });
+  await addMemberByEmail(db, group._id, "bob@x.com");
+  mockAuth.mockResolvedValue({ user: { email: "alice@x.com" } });
+
+  const [req, ctx] = postExpenseRequest(group._id.toString(), {
+    description: "Dinner",
+    amountCents: 1000,
+    paidByEmail: "Bob@X.com",
+    splitType: "equal",
+    participantEmails: ["alice@x.com", "bob@x.com"],
+  });
+  const res = await POST(req, ctx);
+
+  expect(res.status).toBe(201);
+  const { expense } = await res.json();
+  expect(expense).toMatchObject({ paidByEmail: "bob@x.com", createdByEmail: "alice@x.com" });
+});
+
+test("POST /api/groups/[id]/expenses defaults the payer to the caller when none is given", async () => {
+  const group = await createGroup(db, { name: "Trip", ownerEmail: "alice@x.com" });
+  mockAuth.mockResolvedValue({ user: { email: "alice@x.com" } });
+
+  const [req, ctx] = postExpenseRequest(group._id.toString(), {
+    description: "Dinner",
+    amountCents: 1000,
+    splitType: "equal",
+    participantEmails: ["alice@x.com"],
+  });
+  const res = await POST(req, ctx);
+
+  expect(res.status).toBe(201);
+  expect((await res.json()).expense.paidByEmail).toBe("alice@x.com");
+});
+
+test("POST /api/groups/[id]/expenses with a payer not in the group returns 400 and stores nothing", async () => {
+  const group = await createGroup(db, { name: "Trip", ownerEmail: "alice@x.com" });
+  mockAuth.mockResolvedValue({ user: { email: "alice@x.com" } });
+
+  const [req, ctx] = postExpenseRequest(group._id.toString(), {
+    description: "Dinner",
+    amountCents: 1000,
+    paidByEmail: "mallory@x.com",
+    splitType: "equal",
+    participantEmails: ["alice@x.com"],
+  });
+  const res = await POST(req, ctx);
+
+  expect(res.status).toBe(400);
+  expect(await db.collection("expenses").countDocuments()).toBe(0);
+});
+
 test("POST /api/groups/[id]/expenses over the rate limit returns 429", async () => {
   const group = await createGroup(db, { name: "Trip", ownerEmail: "alice@x.com" });
   mockAuth.mockResolvedValue({ user: { email: "alice@x.com" } });
