@@ -15,22 +15,68 @@ function createClientPromise(): Promise<MongoClient> {
   return new MongoClient(uri).connect();
 }
 
-let clientPromiseCache: Promise<MongoClient>;
-let dbPromiseCache: Promise<Db>;
-
-if (process.env.NODE_ENV === "development") {
-  globalForMongo._mongoClientPromise ??= createClientPromise();
-  clientPromiseCache = globalForMongo._mongoClientPromise;
-  globalForMongo._mongoDbPromise ??= clientPromiseCache.then((client) => client.db());
-  dbPromiseCache = globalForMongo._mongoDbPromise;
-} else {
-  clientPromiseCache = createClientPromise();
-  // Cache the Db instance too: client.db() returns a new wrapper object on each call.
-  dbPromiseCache = clientPromiseCache.then((client) => client.db());
+// Same pattern as lib/rate-limit.ts's ensureTtlIndex: cache the promise, but
+// on rejection (transient network blip, Atlas not yet reachable, ...) reset
+// the cache before rethrowing, so the *next* call gets a fresh connection
+// attempt instead of replaying the same stale rejection for the rest of the
+// process's life.
+function cachedPromise<T>(
+  read: () => Promise<T> | undefined,
+  write: (promise: Promise<T> | undefined) => void,
+  create: () => Promise<T>,
+): Promise<T> {
+  let promise = read();
+  if (!promise) {
+    promise = create().catch((err: unknown) => {
+      write(undefined);
+      throw err;
+    });
+    write(promise);
+  }
+  return promise;
 }
 
-export const clientPromise: Promise<MongoClient> = clientPromiseCache;
+let cachedClientPromise: Promise<MongoClient> | undefined;
+let cachedDbPromise: Promise<Db> | undefined;
+
+function getClientPromise(): Promise<MongoClient> {
+  if (process.env.NODE_ENV === "development") {
+    return cachedPromise(
+      () => globalForMongo._mongoClientPromise,
+      (promise) => {
+        globalForMongo._mongoClientPromise = promise;
+      },
+      createClientPromise,
+    );
+  }
+  return cachedPromise(
+    () => cachedClientPromise,
+    (promise) => {
+      cachedClientPromise = promise;
+    },
+    createClientPromise,
+  );
+}
+
+export const clientPromise: Promise<MongoClient> = getClientPromise();
 
 export function getDb(): Promise<Db> {
-  return dbPromiseCache;
+  const createDbPromise = () => getClientPromise().then((client) => client.db());
+
+  if (process.env.NODE_ENV === "development") {
+    return cachedPromise(
+      () => globalForMongo._mongoDbPromise,
+      (promise) => {
+        globalForMongo._mongoDbPromise = promise;
+      },
+      createDbPromise,
+    );
+  }
+  return cachedPromise(
+    () => cachedDbPromise,
+    (promise) => {
+      cachedDbPromise = promise;
+    },
+    createDbPromise,
+  );
 }
