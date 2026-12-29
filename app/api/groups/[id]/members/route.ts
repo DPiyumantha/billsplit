@@ -1,7 +1,8 @@
 import { auth } from "@/lib/auth";
-import { requireSessionEmail, assertGroupMember } from "@/lib/auth-helpers";
+import { requireSessionEmail, assertGroupMember, ForbiddenError } from "@/lib/auth-helpers";
 import { getDb } from "@/lib/mongodb";
-import { getGroupById, addMemberByEmail, normalizeEmail } from "@/lib/groups";
+import { getGroupById, normalizeEmail } from "@/lib/groups";
+import { addMemberToExpenses } from "@/lib/expenses";
 import { memberAddSchema } from "@/lib/validation";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { handleError } from "@/lib/api-errors";
@@ -31,6 +32,9 @@ export async function POST(
 
     const group = await getGroupById(db, id);
     assertGroupMember(group, email);
+    if (!group) {
+      throw new ForbiddenError();
+    }
 
     const body = await request.json();
     const parsed = memberAddSchema.safeParse(body);
@@ -38,7 +42,12 @@ export async function POST(
       return Response.json({ error: parsed.error.flatten() }, { status: 400 });
     }
 
-    const updatedGroup = await addMemberByEmail(db, id, parsed.data.email);
+    const updatedGroup = await addMemberToExpenses(
+      db,
+      group,
+      parsed.data.email,
+      parsed.data.expenseIds,
+    );
 
     return Response.json({ group: updatedGroup }, { status: 201 });
   } catch (err) {

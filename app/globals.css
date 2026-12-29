@@ -77,6 +77,10 @@
     @apply bg-ink hover:bg-ink/85;
   }
 
+  .btn-quiet {
+    @apply min-h-11 cursor-pointer text-sm font-medium text-carbon hover:underline;
+  }
+
   .form-error {
     @apply rounded-md bg-pink-copy px-3 py-2 text-sm font-medium text-danger;
   }

@@ -4,52 +4,17 @@ import { auth } from "@/lib/auth";
 import { requireSessionEmail, assertGroupMember, ForbiddenError } from "@/lib/auth-helpers";
 import { getDb } from "@/lib/mongodb";
 import { getGroupById, normalizeEmail } from "@/lib/groups";
-import { listExpensesForGroup, type ExpenseDoc } from "@/lib/expenses";
+import { isEqualSplit, listExpensesForGroup } from "@/lib/expenses";
 import { listSettlementsForGroup, type SettlementDoc } from "@/lib/settlements";
 import { calculateNetBalances, simplifyDebts } from "@/lib/balances";
 import { getDisplayNames } from "@/lib/users";
 import { formatDollars } from "@/lib/money";
 import AppShell from "@/app/AppShell";
 import MembersPanel from "@/app/groups/[id]/MembersPanel";
-import AddExpenseForm from "@/app/groups/[id]/AddExpenseForm";
+import ExpenseForm from "@/app/groups/[id]/ExpenseForm";
+import ExpensesList from "@/app/groups/[id]/ExpensesList";
 import BalancesPanel from "@/app/groups/[id]/BalancesPanel";
 import SettleUpForm from "@/app/groups/[id]/SettleUpForm";
-
-function ExpensesList({
-  expenses,
-  displayNames,
-}: {
-  expenses: ExpenseDoc[];
-  displayNames: Record<string, string>;
-}) {
-  if (expenses.length === 0) {
-    return (
-      <p className="border-t border-rule py-5 text-ink-soft">
-        No expenses yet. Add the first one and it’ll show up here.
-      </p>
-    );
-  }
-  return (
-    <ul className="border-t border-rule">
-      {expenses.map((expense) => (
-        <li
-          key={expense._id.toString()}
-          className="flex items-baseline justify-between gap-6 border-b border-rule py-4"
-        >
-          <div className="min-w-0 wrap-anywhere">
-            <p className="font-semibold">{expense.description}</p>
-            <p className="mt-0.5 text-sm text-ink-soft">
-              Paid by {displayNames[expense.paidByEmail] ?? expense.paidByEmail}
-            </p>
-          </div>
-          <p className="shrink-0 text-lg font-semibold tabular-nums">
-            {formatDollars(expense.amountCents)}
-          </p>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 function SettlementsList({
   settlements,
@@ -141,6 +106,14 @@ export default async function GroupDetailPage({
   const simplifiedDebts = simplifyDebts(netBalances);
 
   const membersKey = group.memberEmails.join(",");
+  const expenseViews = expenses.map((expense) => ({
+    id: expense._id.toString(),
+    description: expense.description,
+    amountCents: expense.amountCents,
+    paidByEmail: expense.paidByEmail,
+    participantShares: expense.participantShares,
+    splitType: isEqualSplit(expense) ? ("equal" as const) : ("custom" as const),
+  }));
   const yourNetCents = netBalances[normalizeEmail(email)] ?? 0;
   const positionColor =
     yourNetCents > 0 ? "bg-canary" : yourNetCents < 0 ? "bg-pink-copy" : "bg-sheet";
@@ -177,7 +150,13 @@ export default async function GroupDetailPage({
         <div className="space-y-12">
           <section>
             <h2 className="mb-4 text-xl">Expenses</h2>
-            <ExpensesList expenses={expenses} displayNames={displayNames} />
+            <ExpensesList
+              groupId={id}
+              currentUserEmail={normalizeEmail(email)}
+              memberEmails={group.memberEmails}
+              displayNames={displayNames}
+              expenses={expenseViews}
+            />
           </section>
           <section>
             <h2 className="mb-4 text-xl">Settlements</h2>
@@ -188,7 +167,7 @@ export default async function GroupDetailPage({
         <div className="divide-y divide-rule rounded-lg bg-sheet px-5 sm:px-6">
           <section id="add-expense" className="scroll-mt-4 py-6">
             <h2 className="mb-4 text-xl">Add an expense</h2>
-            <AddExpenseForm
+            <ExpenseForm
               key={`expense-${membersKey}`}
               groupId={id}
               currentUserEmail={normalizeEmail(email)}
@@ -209,6 +188,7 @@ export default async function GroupDetailPage({
             <h2 className="mb-4 text-xl">Members</h2>
             <MembersPanel
               groupId={id}
+              expenses={expenseViews}
               memberEmails={group.memberEmails}
               displayNames={displayNames}
             />
