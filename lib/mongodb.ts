@@ -39,7 +39,7 @@ function cachedPromise<T>(
 let cachedClientPromise: Promise<MongoClient> | undefined;
 let cachedDbPromise: Promise<Db> | undefined;
 
-function getClientPromise(): Promise<MongoClient> {
+export function getClientPromise(): Promise<MongoClient> {
   if (process.env.NODE_ENV === "development") {
     return cachedPromise(
       () => globalForMongo._mongoClientPromise,

@@ -268,3 +268,53 @@ test("SettleUpForm submits fromEmail, toEmail, and amountCents", () => {
     body: JSON.stringify({ fromEmail: "bob@x.com", toEmail: "alice@x.com", amountCents: 2500 }),
   });
 });
+
+// Regression test for a bug the final whole-branch review's fix wave
+// introduced and a re-review caught: app/groups/[id]/page.tsx renders
+// AddExpenseForm and SettleUpForm as siblings under one parent, each keyed
+// by the group's member list so a membership change remounts them with
+// fresh state. Giving both siblings the *same* key string (even though
+// they're different component types) breaks React's reconciliation of the
+// children array — a stale AddExpenseForm is left mounted alongside the
+// fresh one instead of being replaced. The fix is prefixing each sibling's
+// key distinctly (`expense-${membersKey}` / `settle-${membersKey}`,
+// matching page.tsx). This test reproduces the real sibling structure and
+// proves a membership change leaves exactly one of each form, not two.
+test("AddExpenseForm and SettleUpForm remount cleanly as keyed siblings when membership changes", () => {
+  const membersKey1 = "alice@x.com";
+  const membersKey2 = "alice@x.com,bob@x.com";
+
+  const { rerender } = render(
+    <>
+      <AddExpenseForm
+        key={`expense-${membersKey1}`}
+        groupId="g1"
+        memberEmails={["alice@x.com"]}
+      />
+      <SettleUpForm key={`settle-${membersKey1}`} groupId="g1" memberEmails={["alice@x.com"]} />
+    </>,
+  );
+
+  rerender(
+    <>
+      <AddExpenseForm
+        key={`expense-${membersKey2}`}
+        groupId="g1"
+        memberEmails={["alice@x.com", "bob@x.com"]}
+      />
+      <SettleUpForm
+        key={`settle-${membersKey2}`}
+        groupId="g1"
+        memberEmails={["alice@x.com", "bob@x.com"]}
+      />
+    </>,
+  );
+
+  // Exactly one AddExpenseForm checkbox label for bob, and one <option> for
+  // bob in each of SettleUpForm's two selects (from/to) — three total, not
+  // six. A stale leftover form (the bug this guards against) would double
+  // every one of these counts.
+  expect(screen.getAllByText("bob@x.com")).toHaveLength(3);
+  expect(screen.getAllByRole("button", { name: /add expense/i })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: /settle up/i })).toHaveLength(1);
+});

@@ -94,14 +94,14 @@ export default async function GroupDetailPage({
     <div className="p-4">
       <h1 className="text-xl font-semibold mb-4">{group.name}</h1>
       <MembersPanel groupId={id} memberEmails={group.memberEmails} />
-      <AddExpenseForm key={membersKey} groupId={id} memberEmails={group.memberEmails} />
+      <AddExpenseForm key={`expense-${membersKey}`} groupId={id} memberEmails={group.memberEmails} />
       <h2 className="font-semibold mb-2">Expenses</h2>
       <ExpensesList expenses={expenses} />
       <h2 className="font-semibold mt-4 mb-2">Balances</h2>
       <BalancesPanel simplifiedDebts={simplifiedDebts} />
       <h2 className="font-semibold mb-2">Settlements</h2>
       <SettlementsList settlements={settlements} />
-      <SettleUpForm key={membersKey} groupId={id} memberEmails={group.memberEmails} />
+      <SettleUpForm key={`settle-${membersKey}`} groupId={id} memberEmails={group.memberEmails} />
     </div>
   );
 }
