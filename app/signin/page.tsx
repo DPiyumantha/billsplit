@@ -12,7 +12,7 @@ function ReceiptExample() {
   return (
     <div
       role="img"
-      aria-label="Example: a $84.00 dinner split equally, $28.00 each for Maya, Jon and Priya"
+      aria-label="Example: an LKR 8,400.00 dinner split equally, LKR 2,800.00 each for Maya, Jon and Priya"
       className="relative h-80 w-64 sm:w-72"
     >
       {COPY_POSITIONS.map(({ name, className }) => (
@@ -22,11 +22,11 @@ function ReceiptExample() {
         >
           <p className="font-semibold">Dinner</p>
           <p className="mt-1 flex justify-between text-sm text-ink-soft">
-            Total <span className="tabular-nums">$84.00</span>
+            Total <span className="tabular-nums">LKR 8,400.00</span>
           </p>
           <p className="mt-auto flex items-baseline justify-between border-t border-dashed border-edge pt-4">
             {name}
-            <span className="text-2xl font-semibold tabular-nums">$28.00</span>
+            <span className="text-2xl font-semibold tabular-nums">LKR 2,800.00</span>
           </p>
         </div>
       ))}

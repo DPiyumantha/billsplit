@@ -8,7 +8,7 @@ import { isEqualSplit, listExpensesForGroup } from "@/lib/expenses";
 import { listSettlementsForGroup, type SettlementDoc } from "@/lib/settlements";
 import { calculateNetBalances, simplifyDebts } from "@/lib/balances";
 import { getDisplayNames } from "@/lib/users";
-import { formatDollars } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import AppShell from "@/app/AppShell";
 import MembersPanel from "@/app/groups/[id]/MembersPanel";
 import ExpenseForm from "@/app/groups/[id]/ExpenseForm";
@@ -43,7 +43,7 @@ function SettlementsList({
             {displayNames[settlement.toEmail] ?? settlement.toEmail}
           </p>
           <p className="shrink-0 font-semibold tabular-nums">
-            {formatDollars(settlement.amountCents)}
+            {formatMoney(settlement.amountCents)}
           </p>
         </li>
       ))}
@@ -56,7 +56,7 @@ function YourPosition({ netCents }: { netCents: number }) {
   return (
     <>
       {netCents > 0 ? "You’re owed" : "You owe"}{" "}
-      <span className="tabular-nums">{formatDollars(Math.abs(netCents))}</span>
+      <span className="tabular-nums">{formatMoney(Math.abs(netCents))}</span>
     </>
   );
 }

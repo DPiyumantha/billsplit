@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { formatDollars, parseDollarsToCents } from "@/lib/money";
+import { formatMoney, parseAmountToCents } from "@/lib/money";
 import type { ExpenseView } from "@/app/groups/[id]/ExpensesList";
 
 function centsToInput(cents: number): string {
@@ -60,7 +60,7 @@ export default function ExpenseForm({
     e.preventDefault();
     setError(null);
 
-    const amountCents = parseDollarsToCents(amountInput);
+    const amountCents = parseAmountToCents(amountInput);
     if (amountCents === null) {
       setError("Enter a valid amount, e.g. 12.50");
       return;
@@ -89,7 +89,7 @@ export default function ExpenseForm({
       const customShares: Record<string, number> = {};
       for (const email of participantEmails) {
         const raw = customAmounts[email] ?? "";
-        const cents = raw.trim() === "" ? 0 : parseDollarsToCents(raw);
+        const cents = raw.trim() === "" ? 0 : parseAmountToCents(raw);
         if (cents === null) {
           setError(`Enter a valid amount for ${displayNames[email] ?? email}, e.g. 12.50`);
           return;
@@ -99,7 +99,7 @@ export default function ExpenseForm({
       const total = Object.values(customShares).reduce((sum, share) => sum + share, 0);
       if (total !== amountCents) {
         setError(
-          `Custom amounts add up to ${formatDollars(total)}, but the expense is ${formatDollars(amountCents)}`,
+          `Custom amounts add up to ${formatMoney(total)}, but the expense is ${formatMoney(amountCents)}`,
         );
         return;
       }
@@ -166,7 +166,7 @@ export default function ExpenseForm({
         </label>
         <div className="relative">
           <span aria-hidden="true" className="absolute inset-y-0 left-3 flex items-center text-ink-soft">
-            $
+            LKR
           </span>
           <input
             id={`${idPrefix}-amount`}
@@ -174,7 +174,7 @@ export default function ExpenseForm({
             inputMode="decimal"
             value={amountInput}
             onChange={(e) => setAmountInput(e.target.value)}
-            className="field pl-7 tabular-nums"
+            className="field pl-13 tabular-nums"
           />
         </div>
       </div>
@@ -250,7 +250,7 @@ export default function ExpenseForm({
                     aria-hidden="true"
                     className="absolute inset-y-0 left-3 flex items-center text-ink-soft"
                   >
-                    $
+                    LKR
                   </span>
                   <input
                     id={`${idPrefix}-custom-${email}`}
@@ -260,7 +260,7 @@ export default function ExpenseForm({
                     onChange={(e) =>
                       setCustomAmounts((prev) => ({ ...prev, [email]: e.target.value }))
                     }
-                    className="field pl-7 tabular-nums"
+                    className="field pl-13 tabular-nums"
                   />
                 </div>
               </div>

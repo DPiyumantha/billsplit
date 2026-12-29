@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { formatDollars } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import type { ExpenseView } from "@/app/groups/[id]/ExpensesList";
 
 export default function MembersPanel({
@@ -135,7 +135,7 @@ export default function MembersPanel({
                       )}
                     </span>
                     <span className="shrink-0 tabular-nums">
-                      {formatDollars(expense.amountCents)}
+                      {formatMoney(expense.amountCents)}
                     </span>
                   </label>
                 );

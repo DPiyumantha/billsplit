@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatDollars } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import ExpenseForm from "@/app/groups/[id]/ExpenseForm";
 
 export type ExpenseView = {
@@ -56,7 +56,7 @@ export default function ExpensesList({
             </div>
             <div className="flex shrink-0 flex-col items-end">
               <p className="text-lg leading-6 font-semibold tabular-nums">
-                {formatDollars(expense.amountCents)}
+                {formatMoney(expense.amountCents)}
               </p>
               <button
                 type="button"

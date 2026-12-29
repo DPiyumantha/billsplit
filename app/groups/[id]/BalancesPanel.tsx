@@ -1,4 +1,4 @@
-import { formatDollars } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 
 export default function BalancesPanel({
   simplifiedDebts,
@@ -15,7 +15,7 @@ export default function BalancesPanel({
       {simplifiedDebts.map((debt, index) => (
         <li key={index} className="flex items-baseline justify-between gap-6 py-2.5">
           <span className="min-w-0 wrap-anywhere">{`${displayNames[debt.from] ?? debt.from} owes ${displayNames[debt.to] ?? debt.to}`}</span>{" "}
-          <span className="shrink-0 font-semibold tabular-nums">{formatDollars(debt.amountCents)}</span>
+          <span className="shrink-0 font-semibold tabular-nums">{formatMoney(debt.amountCents)}</span>
         </li>
       ))}
     </ul>

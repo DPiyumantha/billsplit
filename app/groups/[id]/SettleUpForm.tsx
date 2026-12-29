@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { parseDollarsToCents } from "@/lib/money";
+import { parseAmountToCents } from "@/lib/money";
 
 export default function SettleUpForm({
   groupId,
@@ -26,7 +26,7 @@ export default function SettleUpForm({
     e.preventDefault();
     setError(null);
 
-    const amountCents = parseDollarsToCents(amountInput);
+    const amountCents = parseAmountToCents(amountInput);
     if (amountCents === null) {
       setError("Enter a valid amount, e.g. 12.50");
       return;
@@ -104,7 +104,7 @@ export default function SettleUpForm({
         </label>
         <div className="relative">
           <span aria-hidden="true" className="absolute inset-y-0 left-3 flex items-center text-ink-soft">
-            $
+            LKR
           </span>
           <input
             id="settle-amount"
@@ -112,7 +112,7 @@ export default function SettleUpForm({
             inputMode="decimal"
             value={amountInput}
             onChange={(e) => setAmountInput(e.target.value)}
-            className="field pl-7 tabular-nums"
+            className="field pl-13 tabular-nums"
           />
         </div>
       </div>
