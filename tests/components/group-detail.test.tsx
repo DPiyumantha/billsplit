@@ -1,0 +1,133 @@
+import "@testing-library/jest-dom";
+import { afterEach, expect, test, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import MembersPanel from "@/app/groups/[id]/MembersPanel";
+import AddExpenseForm from "@/app/groups/[id]/AddExpenseForm";
+import BalancesPanel from "@/app/groups/[id]/BalancesPanel";
+import SettleUpForm from "@/app/groups/[id]/SettleUpForm";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+test("MembersPanel submits the entered email to the group's members endpoint", () => {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ group: {} }),
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(<MembersPanel groupId="g1" memberEmails={["alice@x.com"]} />);
+
+  const input = screen.getByRole("textbox", { name: /email/i });
+  fireEvent.change(input, { target: { value: "bob@x.com" } });
+  fireEvent.click(screen.getByRole("button", { name: /add member/i }));
+
+  expect(fetchMock).toHaveBeenCalledWith("/api/groups/g1/members", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "bob@x.com" }),
+  });
+});
+
+test("AddExpenseForm shows a per-participant amount input when toggled to custom split", () => {
+  render(<AddExpenseForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+
+  expect(screen.queryByLabelText("Amount for alice@x.com")).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("radio", { name: /custom/i }));
+
+  expect(screen.getByLabelText("Amount for alice@x.com")).toBeInTheDocument();
+  expect(screen.getByLabelText("Amount for bob@x.com")).toBeInTheDocument();
+});
+
+test("AddExpenseForm submits splitType and customShares for a custom split", () => {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ expense: {} }),
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(<AddExpenseForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+
+  fireEvent.change(screen.getByLabelText(/description/i), { target: { value: "Dinner" } });
+  fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "10.00" } });
+  fireEvent.click(screen.getByRole("radio", { name: /custom/i }));
+
+  fireEvent.change(screen.getByLabelText("Amount for alice@x.com"), { target: { value: "6.00" } });
+  fireEvent.change(screen.getByLabelText("Amount for bob@x.com"), { target: { value: "4.00" } });
+
+  fireEvent.click(screen.getByRole("button", { name: /add expense/i }));
+
+  expect(fetchMock).toHaveBeenCalledWith("/api/groups/g1/expenses", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      description: "Dinner",
+      amountCents: 1000,
+      splitType: "custom",
+      participantEmails: ["alice@x.com", "bob@x.com"],
+      customShares: { "alice@x.com": 600, "bob@x.com": 400 },
+    }),
+  });
+});
+
+test("AddExpenseForm omits customShares for an equal split", () => {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ expense: {} }),
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(<AddExpenseForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+
+  fireEvent.change(screen.getByLabelText(/description/i), { target: { value: "Lunch" } });
+  fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "12.50" } });
+
+  fireEvent.click(screen.getByRole("button", { name: /add expense/i }));
+
+  expect(fetchMock).toHaveBeenCalledWith("/api/groups/g1/expenses", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      description: "Lunch",
+      amountCents: 1250,
+      splitType: "equal",
+      participantEmails: ["alice@x.com", "bob@x.com"],
+    }),
+  });
+});
+
+test("BalancesPanel renders each simplified debt as an owes line", () => {
+  render(
+    <BalancesPanel
+      simplifiedDebts={[{ from: "alice@x.com", to: "bob@x.com", amountCents: 1234 }]}
+    />,
+  );
+
+  expect(screen.getByText("alice@x.com owes bob@x.com $12.34")).toBeInTheDocument();
+});
+
+test("SettleUpForm submits fromEmail, toEmail, and amountCents", () => {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ settlement: {} }),
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(<SettleUpForm groupId="g1" memberEmails={["alice@x.com", "bob@x.com"]} />);
+
+  fireEvent.change(screen.getByLabelText(/^from$/i), { target: { value: "bob@x.com" } });
+  fireEvent.change(screen.getByLabelText(/^to$/i), { target: { value: "alice@x.com" } });
+  fireEvent.change(screen.getByLabelText(/^amount$/i), { target: { value: "25.00" } });
+
+  fireEvent.click(screen.getByRole("button", { name: /settle up/i }));
+
+  expect(fetchMock).toHaveBeenCalledWith("/api/groups/g1/settlements", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ fromEmail: "bob@x.com", toEmail: "alice@x.com", amountCents: 2500 }),
+  });
+});
