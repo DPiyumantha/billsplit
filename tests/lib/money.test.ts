@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseDollarsToCents } from "@/lib/money";
+import { formatDollars, parseDollarsToCents } from "@/lib/money";
 
 test("parses a plain dollar amount into exact integer cents", () => {
   expect(parseDollarsToCents("12.50")).toBe(1250);
@@ -31,4 +31,10 @@ test("rejects anything that isn't a plain unambiguous dollar amount", () => {
 
 test("rejects an amount large enough to overflow safe-integer precision", () => {
   expect(parseDollarsToCents("99999999999999999999")).toBeNull();
+});
+
+test("formats cents as dollars with two decimals and thousands separators", () => {
+  expect(formatDollars(5)).toBe("$0.05");
+  expect(formatDollars(1234)).toBe("$12.34");
+  expect(formatDollars(123456789)).toBe("$1,234,567.89");
 });

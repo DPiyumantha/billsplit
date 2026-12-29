@@ -61,56 +61,66 @@ export default function SettleUpForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-2 mb-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <div>
+        <label htmlFor="settle-from" className="field-label">
+          From
+        </label>
+        <select
+          id="settle-from"
+          value={fromEmail}
+          onChange={(e) => setFromEmail(e.target.value)}
+          className="field"
+        >
+          {memberEmails.map((memberEmail) => (
+            <option key={memberEmail} value={memberEmail}>
+              {memberEmail}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label htmlFor="settle-to" className="field-label">
+          To
+        </label>
+        <select
+          id="settle-to"
+          value={toEmail}
+          onChange={(e) => setToEmail(e.target.value)}
+          className="field"
+        >
+          {memberEmails.map((memberEmail) => (
+            <option key={memberEmail} value={memberEmail}>
+              {memberEmail}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label htmlFor="settle-amount" className="field-label">
+          Amount
+        </label>
+        <div className="relative">
+          <span aria-hidden="true" className="absolute inset-y-0 left-3 flex items-center text-ink-soft">
+            $
+          </span>
+          <input
+            id="settle-amount"
+            type="text"
+            inputMode="decimal"
+            value={amountInput}
+            onChange={(e) => setAmountInput(e.target.value)}
+            className="field pl-7 tabular-nums"
+          />
+        </div>
+      </div>
       {error && (
-        <p role="alert" className="text-red-600 text-sm">
+        <p role="alert" className="form-error">
           {error}
         </p>
       )}
-
-      <label htmlFor="settle-from">From</label>
-      <select
-        id="settle-from"
-        value={fromEmail}
-        onChange={(e) => setFromEmail(e.target.value)}
-        className="border border-gray-300 rounded px-2 py-1"
-      >
-        {memberEmails.map((memberEmail) => (
-          <option key={memberEmail} value={memberEmail}>
-            {memberEmail}
-          </option>
-        ))}
-      </select>
-
-      <label htmlFor="settle-to">To</label>
-      <select
-        id="settle-to"
-        value={toEmail}
-        onChange={(e) => setToEmail(e.target.value)}
-        className="border border-gray-300 rounded px-2 py-1"
-      >
-        {memberEmails.map((memberEmail) => (
-          <option key={memberEmail} value={memberEmail}>
-            {memberEmail}
-          </option>
-        ))}
-      </select>
-
-      <label htmlFor="settle-amount">Amount</label>
-      <input
-        id="settle-amount"
-        type="text"
-        value={amountInput}
-        onChange={(e) => setAmountInput(e.target.value)}
-        className="border border-gray-300 rounded px-2 py-1"
-      />
-
-      <button
-        type="submit"
-        disabled={submitting}
-        className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:opacity-50"
-      >
-        Settle up
+      <button type="submit" disabled={submitting} className="btn btn-secondary">
+        {submitting ? "Settling up…" : "Settle up"}
       </button>
     </form>
   );
